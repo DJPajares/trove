@@ -45,6 +45,7 @@ import {
   tripCopyCredit,
   tripVisibilityWrite,
 } from './trip-rules.js';
+import { assertActiveTripLimit, lockTripOwner } from './plan-limits.js';
 
 export const TRIP_COVERS_BUCKET = 'trip-covers';
 
@@ -579,6 +580,8 @@ export async function setTripArchived(
   archived: boolean,
 ) {
   await getPrismaClient().$transaction(async (tx) => {
+    // Restoring adds a trip back to the active ones (PRD 42.2).
+    if (!archived) await lockTripOwner(tx, userId);
     const rows = await tx.$queryRaw<
       Array<{ archived_at: Date | null }>
     >`SELECT archived_at FROM trove.trips WHERE id = ${tripId}::uuid AND owner_id = ${userId}::uuid FOR UPDATE`;
@@ -588,6 +591,7 @@ export async function setTripArchived(
       where: { id: tripId },
       data: { archivedAt: archived ? new Date() : null },
     });
+    if (!archived) await assertActiveTripLimit(tx, userId, tripId, new Date());
   });
   return getTrip(userId, accessToken, tripId);
 }
@@ -618,6 +622,7 @@ export async function createTrip(userId: string, accessToken: string, input: Tri
   await prisma.profile.upsert({ where: { id: userId }, create: { id: userId }, update: {} });
 
   const tripId = await prisma.$transaction(async (transaction) => {
+    await lockTripOwner(transaction, userId);
     const profile = await transaction.profile.findUniqueOrThrow({
       where: { id: userId },
     });
@@ -695,6 +700,7 @@ export async function createTrip(userId: string, accessToken: string, input: Tri
       await createTripPlacesInTransaction(transaction, userId, trip.id, input.places);
     }
 
+    await assertActiveTripLimit(transaction, userId, trip.id, new Date());
     return trip.id;
   });
 
@@ -713,11 +719,20 @@ export async function updateTrip(
   await prisma
     .$transaction(
       async (transaction) => {
+        // New dates can turn a completed trip into an active one (PRD 42.2).
+        const movesDates = input.startDate !== undefined || input.endDate !== undefined;
+        if (movesDates) await lockTripOwner(transaction, userId);
         const current = await transaction.trip.findFirst({
           where: { id: tripId, ownerId: userId },
           include: tripInclude,
         });
         if (!current) throw new TripNotFoundError();
+        const wasCompleted =
+          deriveTripLifecycle(
+            formatDateOnly(current.startDate),
+            formatDateOnly(current.endDate),
+            current.referenceTimeZone,
+          ) === 'completed';
 
         const startDate = input.startDate ?? formatDateOnly(current.startDate);
         const endDate = input.endDate ?? formatDateOnly(current.endDate);
@@ -1037,6 +1052,10 @@ export async function updateTrip(
           });
           for (const day of days) await refreshDayDefaultTimeZone(transaction, tripId, day.id);
         }
+        // Only a trip that was completed can take a new slot; editing the dates
+        // of an active trip never counts against the limit.
+        if (datesChanged && wasCompleted)
+          await assertActiveTripLimit(transaction, userId, tripId, new Date());
       },
       { isolationLevel: 'Serializable' },
     )

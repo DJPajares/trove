@@ -5,6 +5,7 @@ import { formatLocalTime } from './itinerary-rules.js';
 import { PublicTripNotFoundError } from './public-itinerary.js';
 import { findOrCreateOwnedCustomPlace, getTrip, TripValidationError } from './trips.js';
 import { formatDateOnly, isValidIanaTimeZone, parseDateOnly } from './trip-rules.js';
+import { assertActiveTripLimit, lockTripOwner } from './plan-limits.js';
 
 /**
  * Saving a copy of a shared trip (PRD 8.1).
@@ -306,6 +307,7 @@ export async function copySharedTrip(
   await prisma.profile.upsert({ where: { id: userId }, create: { id: userId }, update: {} });
 
   const copyId = await prisma.$transaction(async (transaction) => {
+    await lockTripOwner(transaction, userId);
     const placeIds = new Map<string, string>();
     const resolvePlace = async (place: CopiedPlace) => {
       if (place.kind === 'shared') return place.placeId;
@@ -420,6 +422,7 @@ export async function copySharedTrip(
       }
     }
 
+    await assertActiveTripLimit(transaction, userId, trip.id, now);
     return trip.id;
   });
 

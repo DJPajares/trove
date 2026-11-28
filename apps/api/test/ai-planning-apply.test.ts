@@ -3,7 +3,7 @@ import { resolveDayStay } from '../src/services/day-stay.js';
 import { scoreDay, toPlanScoreDayPayload } from '../src/services/plan-score-rules.js';
 import { Prisma } from '@trove/db';
 import type { AiPlannerDraft } from '@trove/types';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { applyAiPlanningSession } from '../src/services/ai-planning-apply.js';
 import { cleanupAiPlanningRetention } from '../src/services/ai-planning-retention.js';
@@ -169,6 +169,9 @@ function createApplyStore(
     missingVerifiedPlace?: boolean;
     session?: Partial<SessionState>;
     adjustAppliedRows?: (rows: any) => void;
+    /** Defaults to Plus, which has no active-trip limit. */
+    planKey?: 'free' | 'plus';
+    existingTrips?: any[];
   } = {},
 ) {
   let state: ApplyState = {
@@ -189,7 +192,7 @@ function createApplyStore(
     savedPlaces: [],
     sessions: [makeSession(draft, options.session)],
     tripPlaces: [],
-    trips: [],
+    trips: [...(options.existingTrips ?? [])],
     stayRanges: [],
   };
   let transactionTail = Promise.resolve();
@@ -302,11 +305,37 @@ function createApplyStore(
         return { id: OWNER_ID };
       },
     },
+    // Plus has no active-trip limit, so these tests exercise Apply alone.
+    userEntitlement: {
+      async upsert() {
+        return {
+          createdAt: new Date(0),
+          monthlyAnchorAt: new Date(0),
+          ownerId: OWNER_ID,
+          planKey: options.planKey ?? 'plus',
+          subscriptionStatus: 'active',
+        };
+      },
+    },
     trip: {
       async create({ data }: any) {
         const value = { ...data, id: id() };
         working.trips.push(value);
         return { id: value.id };
+      },
+      async findFirst({ where }: any) {
+        return (
+          working.trips.find((trip) => trip.id === where.id && trip.ownerId === where.ownerId) ??
+          null
+        );
+      },
+      async findMany({ where }: any) {
+        return working.trips.filter(
+          (trip) =>
+            trip.ownerId === where.ownerId &&
+            !trip.archivedAt &&
+            trip.endDate.getTime() >= where.endDate.gte.getTime(),
+        );
       },
       // Apply reads the rows it just wrote to key the carried score, through the
       // same shape the scorer uses.
@@ -528,6 +557,34 @@ describe('AI planning Apply', () => {
     );
     expect(sourced.length).toBeGreaterThan(0);
     for (const day of sourced) expect(day.defaultTimeZoneSourceItemId).not.toBeNull();
+  });
+
+  test('on Free at the active-trip limit, Apply is refused whole and the draft stays reviewable', async () => {
+    const draft = customPlaceDraft();
+    const upcoming = (id: string) => ({
+      archivedAt: null,
+      endDate: new Date('2030-03-05T00:00:00.000Z'),
+      id,
+      ownerId: OWNER_ID,
+      referenceTimeZone: 'UTC',
+      startDate: new Date('2030-03-01T00:00:00.000Z'),
+    });
+    const store = createApplyStore(draft, {
+      existingTrips: [upcoming('trip-a'), upcoming('trip-b')],
+      planKey: 'free',
+    });
+    vi.stubEnv('PLAN_LIMITS_DISABLED', '');
+    try {
+      await expect(apply(store)).rejects.toMatchObject({
+        code: 'trip_limit_reached',
+        maxActive: 2,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(store.state.trips.map((trip) => trip.id)).toStrictEqual(['trip-a', 'trip-b']);
+    expect(store.state.sessions[0]).toMatchObject({ status: 'REVIEWING', appliedTripId: null });
+    expect(store.state.sessions[0]!.draft).not.toBeNull();
   });
 
   test('atomically creates standard trip records and preserves reviewed provenance', async () => {

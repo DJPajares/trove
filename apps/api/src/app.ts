@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import { getWebOrigins } from './environment.js';
 import { setAiGenerationTelemetrySink } from './services/ai-generation-telemetry.js';
 import { setAiPlanningTelemetrySink } from './services/ai-planning-telemetry.js';
+import { PlanLimitError } from './services/plan-limits.js';
 import { setProviderUsageSink } from './services/provider-usage.js';
 import { rateLimitPluginOptions } from './services/rate-limiting.js';
 import { registerAtlasRoutes } from './routes/atlas.js';
@@ -103,6 +104,12 @@ export function buildApp() {
   const allowedOrigins = getWebOrigins();
 
   app.setErrorHandler((error: unknown, request, reply) => {
+    if (error instanceof PlanLimitError) {
+      return reply.code(error.statusCode).send({
+        code: error.code,
+        ...(error.maxActive === null ? {} : { maxActive: error.maxActive }),
+      });
+    }
     const described = describeError(error);
     // Fastify's own client errors already carry a usable status and code.
     if (described.statusCode < 500 && !described.isKnownPrismaFailure) {

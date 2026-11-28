@@ -103,6 +103,7 @@ import { formatSegmentedTime } from '@/lib/time/time-segments';
 import type { Trip } from '@/lib/trips/api';
 import * as Icons from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { isPlusLocked, useAccountPlan } from '@/lib/plan/api';
 import { ScrollShadow } from '@/components/ui/scroll-shadow';
 
 const INITIAL_SESSION_POLL_MS = 3_000;
@@ -127,6 +128,8 @@ export function AiPlanningReview({
 }: Readonly<{ sessionId: string; planScoreEnabled: boolean }>) {
   const t = useTranslations('trips.aiPlanning.review');
   const general = useTranslations('trips.aiPlanning');
+  // Insights are Plus on the draft as on the trip (PRD 29.7, 42.1).
+  const insightsLocked = isPlusLocked(useAccountPlan().data);
   const planScoreCopy = useTranslations('planScore');
   const paceCopy = useTranslations('planningPreferences');
   const locale = useLocale();
@@ -1209,6 +1212,7 @@ export function AiPlanningReview({
           {session.context ? (
             <TripInsightsPanel
               className="border-border-subtle sm:p-6"
+              locked={insightsLocked}
               insights={composeInsights({
                 context: session.context,
                 // A draft's days are its dates, on the score and the context alike.

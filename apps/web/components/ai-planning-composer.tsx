@@ -25,6 +25,7 @@ import {
 import { resolvePlaceCategoryFallback } from '@/lib/media/place-category-fallback';
 import type { TrovePlaceCategory } from '@/lib/place-categories';
 import { aiPlanningErrorMessageKey } from '@/lib/ai-planning/presentation';
+import { isAtTripLimit, useAccountPlan } from '@/lib/plan/api';
 import type { AiPlanningLifecycle } from '@/lib/ai-planning/use-lifecycle';
 import * as Icons from '@/lib/icons';
 import { queryKeys } from '@/lib/query/keys';
@@ -83,6 +84,11 @@ export function AiPlanningComposer({
   const exhausted = availability?.status === 'quota_exhausted';
   const unavailable = availability?.status === 'unavailable';
   const failedRun = session?.status === 'failed';
+  // A draft can't become a trip past Free's active-trip limit (PRD 42.2), so
+  // say so before a credit is spent rather than at Apply.
+  const { data: plan } = useAccountPlan();
+  const planCopy = useTranslations('plan');
+  const atTripLimit = isAtTripLimit(plan);
 
   useEffect(() => {
     // Each opening rotates to new ideas while the brief is empty. A brief that
@@ -120,6 +126,12 @@ export function AiPlanningComposer({
               tone="warning"
             >
               {t('manualFallbackHint')}
+            </Notice>
+          ) : null}
+
+          {atTripLimit && !exhausted && !visibleError ? (
+            <Notice icon={<Icons.Warning aria-hidden="true" />} role="status" tone="warning">
+              {planCopy('tripLimitAhead', { max: plan?.trips.maxActive ?? 0 })}
             </Notice>
           ) : null}
 

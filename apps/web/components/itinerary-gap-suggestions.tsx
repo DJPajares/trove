@@ -14,6 +14,7 @@ import {
   type ItineraryTripPlace,
 } from '@/lib/itinerary/api';
 import { formatSuggestedClock } from '@/lib/itinerary/day-time-suggestions';
+import { isPlusLocked, useAccountPlan } from '@/lib/plan/api';
 import { queryKeys } from '@/lib/query/keys';
 
 type Props = {
@@ -42,8 +43,12 @@ export function ItineraryGapSuggestions({
   const online = useOnlineStatus();
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // A Plus feature (PRD 42.1). Suggestions are offers, not the traveller's
+  // content, so on Free there is simply nothing to offer here.
+  // Waits for the plan, so Free never asks for what it would be refused.
+  const plan = useAccountPlan(online);
   const query = useQuery({
-    enabled: online,
+    enabled: online && plan.isFetched && !isPlusLocked(plan.data),
     queryFn: ({ signal }) => fetchDayGapSuggestions(tripId, dayId, { signal }),
     queryKey: queryKeys.gapSuggestions(tripId, dayId),
     retry: false,

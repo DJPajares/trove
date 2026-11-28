@@ -133,6 +133,7 @@ function SaveTripCopySheet({
   trip: PublicItinerary['trip'];
 }>) {
   const t = useTranslations('sharedTrip.copy');
+  const plan = useTranslations('plan');
   const locale = useLocale();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -162,7 +163,13 @@ function SaveTripCopySheet({
       router.push(`/trips/${copy.id}`);
     } catch (caught) {
       // Nothing is shown as saved unless the server said so.
-      setError(caught instanceof TripApiError && caught.status === 404 ? t('gone') : t('failed'));
+      setError(
+        caught instanceof TripApiError && caught.code === 'trip_limit_reached'
+          ? plan('tripLimit')
+          : caught instanceof TripApiError && caught.status === 404
+            ? t('gone')
+            : t('failed'),
+      );
       setSaving(false);
     }
   }

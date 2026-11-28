@@ -24,6 +24,8 @@ const PLACES_CONTRACT_VERSION = 'places-v2';
 const PROFILE_CONTRACT_VERSION = 2;
 
 export const queryKeys = {
+  /** The account's plan (PRD 42). Not persisted: a stale plan must not lock anything. */
+  accountPlan: () => ['account-plan', 'v1'] as const,
   aiPlanningAvailability: () => ['ai-planning', 'availability'] as const,
   aiPlanningRecovery: () => ['ai-planning', 'recovery'] as const,
   aiPlanningSession: (sessionId: string) => ['ai-planning', 'session', sessionId] as const,

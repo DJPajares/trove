@@ -51,7 +51,9 @@ import {
 } from '@/lib/reservations/api';
 import { isJourneyType, stayDayIds } from '@/lib/reservations/view';
 import { cn } from '@/lib/utils';
+import { isPlusLocked, useAccountPlan } from '@/lib/plan/api';
 import { ScrollShadow } from '@/components/ui/scroll-shadow';
+import { PlanLockedNote } from '@/components/plan-locked-note';
 
 /** The kinds most bookings are, first; the rest one tap away. */
 const PRIMARY_TYPES: readonly ReservationType[] = [
@@ -245,8 +247,13 @@ function EditorForm({
   tripId,
 }: Readonly<ReservationEditorSheetProps>) {
   const t = useTranslations('reservations');
+  const planCopy = useTranslations('plan.locked');
   const readOnly = useTripReadOnly();
   const locale = useLocale();
+  // Saving a document for offline use is Plus (PRD 42.1). One already saved
+  // stays saved, and can still be removed.
+  const { data: plan } = useAccountPlan();
+  const offlineLocked = isPlusLocked(plan);
   const editing = editor.mode === 'edit' ? editor.reservation : null;
   const [form, setForm] = useState<Form>(() => {
     const initial = createForm(
@@ -983,26 +990,28 @@ function EditorForm({
                           {t('availableOffline')}
                         </span>
                       ) : null}
-                      <Button
-                        aria-label={t(
-                          attachment.offlineSelected
-                            ? 'removeDocumentOffline'
-                            : 'saveDocumentOffline',
-                          { fileName: attachment.fileName },
-                        )}
-                        aria-pressed={attachment.offlineSelected}
-                        disabled={offlineDocumentId === attachment.id}
-                        onClick={() => void toggleOffline(attachment)}
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                      >
-                        {attachment.offlineSelected ? (
-                          <CloudOff aria-hidden="true" />
-                        ) : (
-                          <CloudDownload aria-hidden="true" />
-                        )}
-                      </Button>
+                      {offlineLocked && !attachment.offlineSelected ? null : (
+                        <Button
+                          aria-label={t(
+                            attachment.offlineSelected
+                              ? 'removeDocumentOffline'
+                              : 'saveDocumentOffline',
+                            { fileName: attachment.fileName },
+                          )}
+                          aria-pressed={attachment.offlineSelected}
+                          disabled={offlineDocumentId === attachment.id}
+                          onClick={() => void toggleOffline(attachment)}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          {attachment.offlineSelected ? (
+                            <CloudOff aria-hidden="true" />
+                          ) : (
+                            <CloudDownload aria-hidden="true" />
+                          )}
+                        </Button>
+                      )}
                       <Button
                         aria-label={t('deleteDocument', { fileName: attachment.fileName })}
                         onClick={() => setAttachmentToDelete(attachment.id)}
@@ -1015,6 +1024,9 @@ function EditorForm({
                     </li>
                   ))}
                 </ul>
+                {offlineLocked && latest.attachments.length ? (
+                  <PlanLockedNote link={false}>{planCopy('documents')}</PlanLockedNote>
+                ) : null}
                 <label className="inline-flex">
                   <input
                     accept="application/pdf,image/jpeg,image/png,image/webp"

@@ -33,6 +33,7 @@ export function aiPlanningErrorMessageKey(code: string | null | undefined) {
     case 'quota_exceeded':
     case 'itinerary_day_limit_exceeded':
     case 'rate_limited':
+    case 'trip_limit_reached':
     case 'schedule_conflict':
     case 'session_expired':
     case 'timeout':

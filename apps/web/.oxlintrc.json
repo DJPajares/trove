@@ -13,6 +13,7 @@
           {
             "name": "lucide-react",
             "importNames": [
+              "BadgePlus",
               "PocketKnife",
               "BookMarked",
               "Bookmark",

@@ -69,6 +69,9 @@ export {
   WalletCards as Expenses,
 } from 'lucide-react';
 
+// Account
+export { BadgePlus as Plan } from 'lucide-react';
+
 // Status
 export {
   CircleAlert as Error,

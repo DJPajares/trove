@@ -2435,7 +2435,7 @@ Settings
 └── Account
 ```
 
-Plan shows the traveller's current plan, AI Planner credits and active-trip usage (Section 42). It offers no purchase until a payment provider exists.
+Plan shows the traveller's current plan, AI Planner credits and active-trip usage (Section 42). It offers no purchase until a payment provider exists. The account menu names the plan on every screen and opens this section. The traveller's own profile shows a quiet Plus mark beside their name on Plus and nothing on Free; a public profile (Section 8.3) never shows a plan.
 
 Connected Services is future-only until an actual integration requires user configuration.
 
@@ -2931,6 +2931,7 @@ entries through the `update-prd` skill. Architecture decisions also get an ADR i
 | --- | --- | --- | --- | --- |
 | 2026-11-28 | Start a Decision Log and ADRs; record the stack (ADR 0001) and the provider-data caching rules (ADR 0002) | approved | Keep the reasons for decisions findable outside PRD prose and CLAUDE.md | §3, §11.5, §11.8, §29.5 |
 | 2026-11-28 | Replace Free/Paid with Free and Plus; cap Free's AI cost and active trips; make documents offline, Insights, activity suggestions and the Journal Plus features; add the `PLAN_LIMITS_DISABLED` switch | approved | An AI generation costs about $0.71 in provider calls, so the old 10 free and 50 monthly credits could cost more than any plausible price. Paid features need to be ones that cost little to run | §7.6.2, §7.6.5, §28.1, §29.4, §29.7, §31.2.1, §33, §35.9, §36.3, §42 |
+| 2026-11-28 | Show the plan in the account menu, and a Plus mark on the traveller's own profile only | approved | Travellers could only find their plan in Settings; a Free label on a profile would read as a downgrade, and a plan is private account data | §33 |
 
 ---
 

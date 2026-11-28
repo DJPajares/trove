@@ -1904,5 +1904,13 @@
         "Settings now shows your plan, how many AI Planner credits you have left, and how many trips are active."
       ]
     }
+  },
+  {
+    "id": "plan-in-account-menu",
+    "date": "2026-11-28",
+    "version": "1.55.0",
+    "summaries": {
+      "en": ["Your plan now shows in the account menu, one tap from your plan details in Settings."]
+    }
   }
 ]

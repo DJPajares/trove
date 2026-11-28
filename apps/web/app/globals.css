@@ -681,11 +681,12 @@ html:has([data-slot='memories-journal']) body,
      non-scaling stroke keeps that weight in CSS pixels however the icon is
      sized. Brand marks and the score ring are not `.lucide`, so they keep
      their own geometry. */
-  svg.lucide {
+  svg.lucide,
+  svg[data-trove-icon] {
     stroke-width: var(--icon-stroke);
   }
 
-  svg.lucide :where(*) {
+  :is(svg.lucide, svg[data-trove-icon]) :where(*) {
     vector-effect: non-scaling-stroke;
   }
 }

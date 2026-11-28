@@ -69,8 +69,8 @@ export {
   WalletCards as Expenses,
 } from 'lucide-react';
 
-// Account
-export { BadgePlus as Plan } from 'lucide-react';
+// Account — bespoke Twin Ribbon glyph (no Lucide), derived from the Keepsake
+export { PlusMarkIcon as Plan } from '@/components/plus-mark-icon';
 
 // Status
 export {

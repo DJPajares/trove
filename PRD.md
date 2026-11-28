@@ -54,6 +54,7 @@ Agents: find the section you need here, then read only that section.
 - §39 Product Success Criteria
 - §40 Atlas
 - §41 Decision Log
+- §42 Plans and Entitlements
 
 ---
 
@@ -593,7 +594,7 @@ AI-assisted trip creation is the first approved AI product capability. It is an 
 - User-supplied fixed commitments, Must Go requirements, exact times, and other declared hard constraints outrank suggestions. Final validation may reorder flexible suggestions or move them to **Unscheduled**, but it must not move a fixed commitment, with one exception: when two of the traveller's own fixed commitments overlap, the earlier keeps its time and the later starts once the earlier ends (or moves to Unscheduled when the day has no room), relaxed to flexible and disclosed on the item as a non-blocking note.
 - Trove, not the model, chooses how each generated leg is travelled: walking for a short hop (up to about 1.2 km straight-line), public transport across a city (up to about 40 km), and driving only beyond that or where the routing provider finds no transit route, in which case the same leg is routed once more by car. Legs to and from the day's stay, which a run does not route, take the mode by distance alone. Apply stores these modes on the Trip; the model is prompted to cluster each day so consecutive stops are walkable.
 - The traveller's own Saved Places inform generation. The request may include up to 40 of their most recently saved provider-backed places, with name and address, from identity Trove already stores within its freshness limit. The model prefers them where the trip goes near them and they genuinely suit a stop. It never adds one only because it was listed, and never relocates the trip for one. They are traveller data, not instructions.
-- A generated trip may span at most the account’s configured plan limit: **10 inclusive days on Free**, **20 on Paid temporarily**. Each run snapshots its limit; existing reviewable drafts retain their original limit. All plans may contain at most 24 provider-backed real-place items. Custom labels/blocks do not bypass feasibility rules, and repeated references to the same real Place do not justify provider-call fan-out.
+- A generated trip may span at most the account’s plan limit (Section 42): **10 inclusive days on Free**, **20 on Plus**. It may contain at most **12 provider-backed real-place items on Free** and **24 on Plus**; 24 remains the structural ceiling for every plan. Each run snapshots both limits; existing reviewable drafts retain their original limits. Custom labels/blocks do not bypass feasibility rules, and repeated references to the same real Place do not justify provider-call fan-out.
 
 ### 7.6.3 Grounding and Validation
 
@@ -628,7 +629,7 @@ AI-assisted trip creation is the first approved AI product capability. It is an 
 - Generation is synchronous from the traveller's perspective but resumable: refreshing the client recovers the same session, current stage, and latest valid revision rather than starting another run.
 - A failed initial Generate creates no Trip. A failed Regenerate preserves the prior valid draft and revision.
 - A content-free `AiGenerationRun` records provider, model, token counts, latency, result/error classification, and timestamps for operations. Durable credit accounting is separate from this telemetry. It stores no prompt or model output.
-- Plan entitlements are server-owned and defined in a centralized, type-safe code configuration; user assignments, subscription status, usage and renewal periods live in the database. Free receives **10 AI Planner credits once per account**. Paid temporarily receives **50 credits per month**, renewed on its UTC activation anniversary with month-end clamping and no rollover. Existing accounts receive a fresh Free allowance at cutover, with no retrospective charges. Assignments default to active. An inactive Paid assignment uses Free entitlements and its existing Free lifetime balance while retaining its Paid history and monthly anchor; reactivation does not replenish usage.
+- Plan entitlements are server-owned and defined in a centralized, type-safe code configuration; user assignments, subscription status, usage and renewal periods live in the database. The plans are Free and Plus (Section 42). Free receives **3 AI Planner credits once per account**. Plus receives **10 credits per month**, renewed on its UTC activation anniversary with month-end clamping and no rollover. Allowances are snapshotted when a period is granted, so a change of allowance applies to new periods only: accounts that already hold a Free lifetime period keep its original allowance, and a current Plus period keeps the allowance it was granted with. Former Paid assignments become Plus, keeping their monthly anchor and current-period balance. Assignments default to active. An inactive Plus assignment uses Free entitlements and its existing Free lifetime balance while retaining its Plus history and monthly anchor; reactivation does not replenish usage.
 - An accepted dispatch atomically reserves one credit. A valid completed draft consumes it. Provider/system failure, invalid output, timeout, or expiry releases it. Explicit user cancellation after dispatch consumes the credit; cancellation before dispatch is free. Reads, review metadata corrections, and Apply use no credits. Durable action idempotency and settlement records survive the 30-day telemetry window.
 - A separate configurable per-account burst guard defaults to **five starts per minute**, independent of the credit allowance. The former rolling daily quota is removed.
 - Explicit requests beyond the plan’s itinerary-day limit are rejected locally before model or Google calls. Normalized excessive date ranges are rejected before Google grounding, with the reservation released; Trove never silently shortens them.
@@ -1928,7 +1929,9 @@ After successful preparation for offline use, Trove must preserve the following 
 - queued Memories/photos,
 - cached currency rates,
 - previously fetched route information where provider terms permit,
-- reservation documents explicitly selected and successfully downloaded for offline use.
+- reservation documents explicitly selected and successfully downloaded for offline use (Plus, Section 42).
+
+Every item above except selected documents is guaranteed on every plan. A plan never removes a traveller's offline access to their own itinerary.
 
 Provider-derived cached data must follow the provider/freshness rules in Section 11.7.
 
@@ -2161,7 +2164,7 @@ Return stable reason codes, localization keys, affected item/day references, sev
 
 No suggestion silently adds, replaces, removes, or reorders anything. Replace preserves compatible item metadata; incompatible linked data requires review. Add identifies its target day/position or Unscheduled location and requires confirmation. Deterministic suggestions may prefill an editable field when requested or when adding a Place at a chosen Planner position, and only when supported by evidence; Save remains the mutation boundary.
 
-Activity suggestions, including **Fill a gap** and rainy-day alternatives, exclude already scheduled Places and accommodation used anywhere in the trip: the default Stay, stay ranges, day endpoints, and accommodation bookings, including ambiguous bookings. A separately selected attraction or restaurant at an accommodation remains eligible through its distinct Place identity; a hotel chosen only as a visit is not excluded by its category alone.
+Activity suggestions, including **Fill a gap** and rainy-day alternatives, are a Plus feature (Section 42) because each one costs provider calls. They exclude already scheduled Places and accommodation used anywhere in the trip: the default Stay, stay ranges, day endpoints, and accommodation bookings, including ambiguous bookings. A separately selected attraction or restaurant at an accommodation remains eligible through its distinct Place identity; a hotel chosen only as a visit is not excluded by its category alone.
 
 ## 29.5 Shared Evidence, Recalculation, and Boundaries
 
@@ -2191,7 +2194,7 @@ Calibration is an initial reproducible product judgment, not a scientifically me
 
 ## 29.7 Insights and Trip Context
 
-Plan Score answers **"How good is the plan?"** Insights answers **"What should the traveller know or consider?"** They are separate surfaces, and the Insights card never changes a score.
+Plan Score answers **"How good is the plan?"** Insights answers **"What should the traveller know or consider?"** They are separate surfaces, and the Insights card never changes a score. The Insights card is a Plus feature (Section 42); Plan Score itself, its breakdown and its advice are available on every plan.
 
 Insights draws only on provider-backed or already-computed data; Trove authors no destination catalogue. Atlas (Section 40) presents open-licensed guides and computed patterns; it does not change this. Public holidays come from the open `date-holidays` dataset, read locally, placed on a day by its time zone and the trip's countries, and labelled _expected_ where the date depends on a moon sighting. Typical conditions come from Open-Meteo's historical archive: the mean high and low and the share of wet days for the same calendar month over the last five complete years, cached per ~11 km area and month, and always presented as a pattern, never a forecast. The day advisories the Plan Score evaluator already computes (rain forecast on an outdoor stop, daylight, long walking legs, continuous activity) are surfaced here rather than in the score. Scoring reads the same holidays and typical conditions for holiday date suitability and seasonal fit (29.1, 29.3), from the bundled dataset and the climate cache only: it never fetches. The trip view asks for the trip's context alongside its score, through the same cached request Insights uses, so seasonal fit fills without waiting for Insights to be opened; the score then refreshes from the cache. Until then, or if conditions are unavailable, seasonal fit shows the missing-detail value. AI review reads trip context from the cache only.
 
@@ -2291,6 +2294,8 @@ Experience Rating for the trip and for a day must remain reachable from the stor
 Curation must remain reachable, including by keyboard and screen reader, without those controls narrating the page. Reveal them on request.
 
 ### 31.2.1 The Journal
+
+The Journal is a Plus feature (Section 42). On Free, Memories are still captured, kept and listed by day; nothing a traveller kept is hidden or removed by their plan, and the Journal opens on everything already kept once they move to Plus.
 
 The story is read as a journal, an experience of its own (Section 4.5), and it is designed to feel like one — calm, warm, and personal rather than a review page or a feed:
 
@@ -2426,8 +2431,11 @@ Settings
 ├── Offline & Storage
 ├── Privacy & Security
 ├── Connected Services
+├── Plan
 └── Account
 ```
+
+Plan shows the traveller's current plan, AI Planner credits and active-trip usage (Section 42). It offers no purchase until a payment provider exists.
 
 Connected Services is future-only until an actual integration requires user configuration.
 
@@ -2582,6 +2590,18 @@ When appropriate:
 - Sentry
 - Mixpanel
 
+## 35.9 Plus Candidates
+
+Ideas for what Plus (Section 42) could add later. Most cost little or nothing per traveller to run. None is approved by appearing here.
+
+- Journal export to PDF or print, and a shareable public Journal link.
+- A Memories photo allowance per trip on Free, with more on Plus. Photo storage is the one real storage cost.
+- A calendar feed (`.ics`) of the itinerary and reservations.
+- Itinerary export to PDF or print.
+- Further AI from Section 35.1, such as itinerary improvement and trip Q&A.
+- Flight-status monitoring and disruption alerts from Section 35.6, which cost money per call.
+- A one-off purchase covering a single trip. Not yet decided whether this fits alongside Plus.
+
 ### Future Feature Rule
 
 Future features should extend existing Trove concepts rather than create parallel systems.
@@ -2628,6 +2648,7 @@ This section is the authoritative high-level scope summary, combining the origin
 - AI-assisted trip creation defined in Section 7.6
 - read-only itinerary links defined in Section 8.2
 - Atlas, the destination guide, including Make it a trip, defined in Section 40
+- Free and Plus plans and their entitlements, defined in Section 42
 
 ## 36.4 Deferred
 
@@ -2909,3 +2930,44 @@ entries through the `update-prd` skill. Architecture decisions also get an ADR i
 | Date | Decision | Status | Why | Sections affected |
 | --- | --- | --- | --- | --- |
 | 2026-11-28 | Start a Decision Log and ADRs; record the stack (ADR 0001) and the provider-data caching rules (ADR 0002) | approved | Keep the reasons for decisions findable outside PRD prose and CLAUDE.md | §3, §11.5, §11.8, §29.5 |
+| 2026-11-28 | Replace Free/Paid with Free and Plus; cap Free's AI cost and active trips; make documents offline, Insights, activity suggestions and the Journal Plus features; add the `PLAN_LIMITS_DISABLED` switch | approved | An AI generation costs about $0.71 in provider calls, so the old 10 free and 50 monthly credits could cost more than any plausible price. Paid features need to be ones that cost little to run | §7.6.2, §7.6.5, §28.1, §29.4, §29.7, §31.2.1, §33, §35.9, §36.3, §42 |
+
+---
+
+# 42. Plans and Entitlements
+
+Trove has two plans: **Free** and **Plus**. A plan describes what an account may do; it never decides who owns a trip or what a traveller may see of their own data.
+
+## 42.1 Plans
+
+| | Free | Plus |
+| --- | --- | --- |
+| AI Planner credits | 3, once per account | 10 per month, no rollover |
+| Days per AI-generated itinerary | 10 | 20 |
+| Provider-backed real places per AI generation | 12 | 24 |
+| Active trips | 2 | unlimited |
+| Offline itinerary, places, bookings, tasks, notes and expenses (Section 28.1) | yes | yes |
+| Selected reservation documents offline | no | yes |
+| Plan Score, its breakdown and advice | yes | yes |
+| Insights card (Section 29.7) | no | yes |
+| Activity suggestions, including Fill a gap and rainy-day alternatives (Section 29.4) | no | yes |
+| Memories capture and day list | yes | yes |
+| Journal (Section 31.2.1) | no | yes |
+
+Indicative prices, to be settled when payments ship: Plus at $39.99 a year or $5.99 a month.
+
+Credit accounting, renewal and snapshots follow Section 7.6.5.
+
+## 42.2 Rules
+
+- Plans and their limits are server-owned and defined in one typed code configuration, grouped by feature. Clients display them and never decide them.
+- An **active trip** is one that is not archived and whose lifecycle (Section 6.1) is Planning or Active. Completed and archived trips never count.
+- The active-trip limit applies only when a trip would be added: creating a trip, saving a copy of a shared trip (Section 8.1), applying an AI draft (Section 7.6.4), and restoring from the archive. An account already over the limit keeps full use of every trip it has. A refused addition says why and what frees a place, such as archiving a trip.
+- A Plus feature on Free shows a calm locked state that explains what Plus adds. It never hides, deletes or alters content the traveller already has, and moving between plans never loses data.
+- An inactive Plus assignment is treated as Free (Section 7.6.5).
+
+## 42.3 Switch and Payments
+
+- `PLAN_LIMITS_DISABLED` is an operational API switch, like the other `_DISABLED` switches. While it is set, every account gets the Plus features and no active-trip limit. The AI cost limits (credits, days and real places) apply either way.
+- Production keeps the switch set until travellers can buy Plus, so nobody meets a limit they cannot lift.
+- No payment provider is integrated yet. Plans are assigned through the audited operator operations in Section 7.6.5. Checkout, billing and subscription webhooks are a later decision.

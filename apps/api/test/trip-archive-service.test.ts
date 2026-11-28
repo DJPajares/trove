@@ -4,6 +4,16 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
   trip: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  profile: { upsert: vi.fn() },
+  // Plus has no active-trip limit, so restore here is tested on its own.
+  userEntitlement: {
+    upsert: vi.fn(async () => ({
+      createdAt: new Date(0),
+      monthlyAnchorAt: new Date(0),
+      planKey: 'plus',
+      subscriptionStatus: 'active',
+    })),
+  },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
@@ -114,4 +124,33 @@ test('archive HTTP contract validates state/filter values and retains normal own
     (await app.inject({ method: 'PATCH', url, headers, payload: { archived: true } })).statusCode,
   ).toBe(404);
   await app.close();
+});
+
+test('on Free, restoring a third active trip is refused inside the restore transaction', async () => {
+  vi.stubEnv('PLAN_LIMITS_DISABLED', '');
+  try {
+    db.userEntitlement.upsert.mockResolvedValueOnce({
+      createdAt: new Date(0),
+      monthlyAnchorAt: null,
+      planKey: 'free',
+      subscriptionStatus: 'active',
+    } as never);
+    row.archivedAt = now;
+    row.startDate = new Date('2030-05-01');
+    row.endDate = new Date('2030-05-05');
+    const upcoming = { startDate: row.startDate, endDate: row.endDate, referenceTimeZone: 'UTC' };
+    db.trip.findMany.mockResolvedValue([upcoming, upcoming, upcoming]);
+    await expect(setTripArchived('owner', 'token', 'trip', false)).rejects.toMatchObject({
+      code: 'trip_limit_reached',
+      maxActive: 2,
+    });
+    // The owner lock is taken before the trip row, as in every trip-adding path.
+    expect(
+      String(db.$queryRaw.mock.calls[0]?.[0]?.strings ?? db.$queryRaw.mock.calls[0]?.[0]),
+    ).toMatch(/advisory/);
+  } finally {
+    vi.unstubAllEnvs();
+    row.startDate = new Date('2026-10-19');
+    row.endDate = new Date('2026-10-23');
+  }
 });

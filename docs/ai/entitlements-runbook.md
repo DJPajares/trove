@@ -30,6 +30,18 @@ active-trip count and limit, and whether Plus features and the trip limit apply.
 everyone; AI credit, day and place limits apply either way. Production keeps it
 set until travellers can buy Plus.
 
+While limits apply, Free may hold two active trips. Creating a trip, saving a
+copy of a shared one, applying an AI draft, restoring from the archive and
+moving a completed trip's dates into the future each take the owner lock, write
+the trip, then count; a third active trip rolls back with HTTP 403
+`{"code":"trip_limit_reached","maxActive":2}`. Completed and archived trips never
+count, editing an active trip's dates never does, and an account already over
+the limit keeps its trips. With `PLAN_LIMITS_DISABLED` set nothing is counted or
+locked. Gap suggestions and rain alternatives answer 403 `{"code":"plan_required"}`
+on Free. The Insights card, the Journal and offline documents present data the
+client already reads for other screens, so the web app gates them from `premium`
+in the plan response.
+
 `resolveUserEntitlements` is the central server-side boundary for subscription
 assignment and applicable plan definitions. Plan definitions currently require no
 database queries. `UserEntitlement` stores the assigned plan, `active`/`inactive`

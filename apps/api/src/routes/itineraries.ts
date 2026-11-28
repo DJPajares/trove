@@ -11,6 +11,7 @@ import { createPlaceHoursNoticesControllers } from '../controllers/place-hours-n
 import { createRainAlternativesControllers } from '../controllers/rain-alternatives.js';
 import { createTripPlaceHoursControllers } from '../controllers/trip-place-hours.js';
 import { createTripModeContextControllers } from '../controllers/trip-mode-context.js';
+import { requirePlusFeatures } from '../services/plan-limits.js';
 import { requireAuthenticatedUser } from '../services/request-auth.js';
 import { PROVIDER_FANOUT_RATE_LIMIT } from './rate-limits.js';
 import { movementInputSchema, movementApplySchema } from '@trove/types';
@@ -38,6 +39,8 @@ export function registerItineraryRoutes(app: FastifyInstance) {
   const hoursNoticesControllers = createPlaceHoursNoticesControllers();
   const rainAlternativesControllers = createRainAlternativesControllers();
   const authenticated = { preHandler: requireAuthenticatedUser };
+  // Plus features (PRD 42.1): refused on Free while plan limits apply.
+  const plusOnly = { preHandler: [requireAuthenticatedUser, requirePlusFeatures] };
   for (const action of ['preview', 'apply'] as const) {
     app.post(
       `/trips/:tripId/itinerary/movements/${action}`,
@@ -116,10 +119,11 @@ export function registerItineraryRoutes(app: FastifyInstance) {
   // The traveller's own unplanned places that fit a day's free stretches.
   app.get(
     '/trips/:tripId/itinerary/days/:itineraryDayId/gap-suggestions',
-    authenticated,
+    plusOnly,
     gapSuggestionsControllers.getDayGapSuggestions,
   );
-  // Special hours and holiday checks for Insights; stored evidence only.
+  // Special hours and holiday checks for Insights and each stop; stored evidence
+  // only. Open on every plan: the web app locks the Insights card itself.
   app.get(
     '/trips/:tripId/hours-notices',
     authenticated,
@@ -128,7 +132,7 @@ export function registerItineraryRoutes(app: FastifyInstance) {
   // Indoor places from the traveller's own list for a rainy day's outdoor stops.
   app.get(
     '/trips/:tripId/itinerary/days/:itineraryDayId/rain-alternatives',
-    authenticated,
+    plusOnly,
     rainAlternativesControllers.getRainAlternatives,
   );
   // Stored coordinates and the itinerary only.

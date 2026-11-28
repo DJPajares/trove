@@ -63,6 +63,9 @@ function matches(row: Row, where: Where): boolean {
     if (value && typeof value === 'object' && 'in' in value) {
       return (value as { in: unknown[] }).in.includes(row[key]);
     }
+    if (value && typeof value === 'object' && 'gte' in value) {
+      return (row[key] as Date).getTime() >= (value as { gte: Date }).gte.getTime();
+    }
     if (value && typeof value === 'object' && 'lte' in value) {
       return (row[key] as Date).getTime() <= (value as { lte: Date }).lte.getTime();
     }
@@ -461,10 +464,25 @@ async function applyRawStartInstants(statement: unknown) {
   return values.length / 2;
 }
 
+/**
+ * The account plan trip writes are checked against. Plus by default, so suites
+ * about other behaviour never meet the active-trip limit; set `planKey` to
+ * `'free'` to test it.
+ */
+export const fakeEntitlement = { planKey: 'plus', subscriptionStatus: 'active' };
+
 export function createFakePrismaClient(): Record<string, unknown> {
   const models = Object.fromEntries(MODELS.map((name) => [name, createModel(name)]));
   return {
     ...models,
+    profile: { upsert: async () => ({}) },
+    userEntitlement: {
+      upsert: async () => ({
+        ...fakeEntitlement,
+        createdAt: new Date(0),
+        monthlyAnchorAt: new Date(0),
+      }),
+    },
     $queryRaw: async (_statement: unknown, tripId: unknown, ownerId: unknown) => {
       const row = store.trip.find(
         (candidate) => candidate.id === tripId && candidate.ownerId === ownerId,

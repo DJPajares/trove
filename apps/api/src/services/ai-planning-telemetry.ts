@@ -2,6 +2,7 @@ import type { AiPlannerDraft } from '@trove/types';
 
 import type { AiPlannerRepairCode } from './ai-planner-repair-log.js';
 import type { AiPlanningSessionErrorCode } from './ai-planning-sessions.js';
+import type { PlanLimitError } from './plan-limits.js';
 
 /**
  * Operational telemetry for the planner itself, kept separate from the gateway's
@@ -50,10 +51,11 @@ export type AiPlanningDispatchRejectionCode =
 
 /**
  * Apply rejections reuse the session error union rather than a parallel list, so
- * a new failure mode cannot quietly stop being reported. The union is closed and
- * every member is a bare code, which is what keeps this content-free.
+ * a new failure mode cannot quietly stop being reported, plus the plan limit
+ * Apply can meet (PRD 42.2). The union is closed and every member is a bare
+ * code, which is what keeps this content-free.
  */
-export type AiPlanningApplyOutcomeCode = AiPlanningSessionErrorCode;
+export type AiPlanningApplyOutcomeCode = AiPlanningSessionErrorCode | PlanLimitError['code'];
 
 export type AiPlanningDraftSummary = {
   customPlaces: number;

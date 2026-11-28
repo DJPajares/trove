@@ -1,6 +1,11 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { installFakePrismaClient, resetStore, store } from './support/fake-prisma.js';
+import {
+  fakeEntitlement,
+  installFakePrismaClient,
+  resetStore,
+  store,
+} from './support/fake-prisma.js';
 
 installFakePrismaClient();
 
@@ -345,4 +350,34 @@ test('lengthening a moved trip never asks to unschedule anything', async () => {
   await expect(
     updateTrip(OWNER, '', TRIP, { endDate: '2026-09-12', startDate: '2026-09-08' }),
   ).resolves.toBeDefined();
+});
+
+test('on Free, moving a completed trip into the future takes a slot and is refused at the limit', async () => {
+  seed();
+  for (const id of ['trip-upcoming-a', 'trip-upcoming-b'])
+    store.trip.push({
+      endDate: new Date('2030-03-05T00:00:00.000Z'),
+      id,
+      name: id,
+      ownerId: OWNER,
+      referenceTimeZone: 'UTC',
+      startDate: new Date('2030-03-01T00:00:00.000Z'),
+    });
+  fakeEntitlement.planKey = 'free';
+  vi.stubEnv('PLAN_LIMITS_DISABLED', '');
+  try {
+    await expect(
+      updateTrip(OWNER, '', TRIP, { startDate: '2030-09-01', endDate: '2030-09-03' }),
+    ).rejects.toMatchObject({ code: 'trip_limit_reached', maxActive: 2 });
+    // Refused as a whole: the trip keeps its old dates.
+    expect(store.trip.find((trip) => trip.id === TRIP)?.startDate).toEqual(
+      new Date('2026-09-01T00:00:00.000Z'),
+    );
+  } finally {
+    fakeEntitlement.planKey = 'plus';
+    vi.unstubAllEnvs();
+  }
+  await expect(
+    updateTrip(OWNER, '', TRIP, { startDate: '2030-09-01', endDate: '2030-09-03' }),
+  ).resolves.toMatchObject({ startDate: '2030-09-01' });
 });

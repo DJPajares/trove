@@ -31,6 +31,7 @@ import {
 } from './trip-rules.js';
 import { normalizeReviewedCountries } from './ai-planning-countries.js';
 import { resolvedPlaceTimeZone } from './place-data.js';
+import { assertActiveTripLimit, PlanLimitError } from './plan-limits.js';
 
 type ApplyPrisma = ReturnType<typeof getPrismaClient>;
 
@@ -548,6 +549,8 @@ export async function applyAiPlanningSession(
     });
     if (applied.count !== 1) throw new AiPlanningSessionError('draft_conflict', 409);
 
+    // The session load already holds the owner lock that serializes additions.
+    await assertActiveTripLimit(transaction, ownerId, trip.id, now);
     return { kind: 'applied' as const, tripId: trip.id };
   };
 
@@ -555,7 +558,7 @@ export async function applyAiPlanningSession(
   try {
     outcome = await prisma.$transaction(runApply);
   } catch (error) {
-    if (error instanceof AiPlanningSessionError) {
+    if (error instanceof AiPlanningSessionError || error instanceof PlanLimitError) {
       recordAiPlanningApplyCompleted('rejected', error.code, now);
     }
     throw error;

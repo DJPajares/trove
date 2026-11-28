@@ -2962,7 +2962,7 @@ Credit accounting, renewal and snapshots follow Section 7.6.5.
 
 - Plans and their limits are server-owned and defined in one typed code configuration, grouped by feature. Clients display them and never decide them.
 - An **active trip** is one that is not archived and whose lifecycle (Section 6.1) is Planning or Active. Completed and archived trips never count.
-- The active-trip limit applies only when a trip would be added: creating a trip, saving a copy of a shared trip (Section 8.1), applying an AI draft (Section 7.6.4), and restoring from the archive. An account already over the limit keeps full use of every trip it has. A refused addition says why and what frees a place, such as archiving a trip.
+- The active-trip limit applies only when a trip would be added: creating a trip, saving a copy of a shared trip (Section 8.1), applying an AI draft (Section 7.6.4), restoring from the archive, and moving a Completed trip's dates so it becomes Planning or Active again. Editing an active trip's dates never counts. An account already over the limit keeps full use of every trip it has. A refused addition says why and what frees a place, such as archiving a trip.
 - A Plus feature on Free shows a calm locked state that explains what Plus adds. It never hides, deletes or alters content the traveller already has, and moving between plans never loses data.
 - An inactive Plus assignment is treated as Free (Section 7.6.5).
 

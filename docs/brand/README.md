@@ -72,7 +72,7 @@ Don't recolour the parts, swap their colours, or set the full-colour symbol on o
 
 ## Icons
 
-**Family.** Lucide, and only Lucide: rounded caps and joins on a 24-unit grid. Create a custom icon only where no Lucide glyph carries the meaning, and build it with `createLucideIcon` on the same grid. None is needed today: Lucide's bookmark and ribbon-marked book already echo the mark.
+**Family.** Lucide for standard interface concepts: rounded caps and joins on a 24-unit grid. Create a custom icon only where no Lucide glyph carries the meaning, drawn on the same 24-unit grid with `data-trove-icon` so it shares Trove's non-scaling stroke tokens. Today only `Plan` (Trove Plus) is custom: the **Twin Ribbon**, which extends the Keepsake bar with two swallowtail bookmark ribbons.
 
 **Stroke.** `--icon-stroke` (1.5px) everywhere, drawn as a non-scaling stroke so it matches Instrument Sans at any size. Contexts of 14px and under (badges, chips, small buttons) set `--icon-stroke-compact` (1.25px). Active navigation sets `--icon-stroke-emphasis` (2px).
 
@@ -97,7 +97,7 @@ Don't recolour the parts, swap their colours, or set the full-colour symbol on o
 | Experiences | Itinerary (CalendarDays), TripMode (Compass), Preview (Eye), Memories (BookMarked), Highlight (Gem), Now (Clock3) |
 | Places | Places (MapPinned), Place (MapPin), CustomPlace (MapPinPen), DailyBase (BedDouble), MapView (Map), Directions (Navigation) |
 | Planning | PlanScore (Gauge), Ai (Sparkles), Reservations (Ticket), Expenses (WalletCards), Tasks (ListChecks), TaskTemplates (ClipboardList), Notes (StickyNote), TripInfo (Info), Currency (Coins), MustGo (Flag), Other (Shapes) |
-| Account | Plan (BadgePlus) |
+| Account | Plan (Twin Ribbon — custom) |
 | Status | Error (CircleAlert), Warning (TriangleAlert), Success (CircleCheck), Offline (WifiOff), Sync (RefreshCw) |
 
 `tripSectionIcons` gives every trip destination its glyph, so the trip overview, Trip Mode's tools and the trip menu always agree.

@@ -1923,5 +1923,15 @@
         "Restore notices on archived trips now fit neatly inside the banner on narrow screens."
       ]
     }
+  },
+  {
+    "id": "plus-twin-ribbon-mark",
+    "date": "2026-11-29",
+    "version": "1.55.2",
+    "summaries": {
+      "en": [
+        "Trove Plus now carries its own twin-ribbon mark across your profile, account menu, and plan settings."
+      ]
+    }
   }
 ]

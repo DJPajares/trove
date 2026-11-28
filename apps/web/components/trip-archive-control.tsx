@@ -104,7 +104,7 @@ export function TripArchiveControl({
         </Button>
       )}
       {error && !confirming ? (
-        <Alert role="alert" variant="destructive">
+        <Alert className="basis-full" role="alert" variant="destructive">
           <AlertDescription>
             {error}{' '}
             {limitReached ? null : <Link href="/settings#offline-storage">{t('syncLink')}</Link>}
@@ -157,33 +157,33 @@ export function TripArchivedNote({ trip }: Readonly<{ trip: Trip }>) {
   return (
     <aside
       aria-label={t('badge')}
-      className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-lg)] border border-border-subtle bg-surface-sunken/60 py-2 pr-2 pl-3.5 text-sm"
+      className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-lg)] border border-border-subtle bg-surface-sunken/60 px-3.5 py-2.5 text-sm"
     >
-      <Archive aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      <p className="min-w-0 flex-1 text-muted-foreground">
-        <span className="font-semibold text-foreground">{t('badge')}</span>
-        <span aria-hidden="true"> · </span>
-        {t('readOnly')}
-      </p>
-      <div className="flex shrink-0 items-center gap-1">
-        {trip.visibility === 'public' ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(`${window.location.origin}/shared/${trip.id}`);
-                setCopied(true);
-              } catch {
-                setCopied(false);
-              }
-            }}
-          >
-            {t(copied ? 'copied' : 'copyShared')}
-          </Button>
-        ) : null}
-        <TripArchiveControl trip={trip} />
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <Archive aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <p className="min-w-0 flex-1 text-muted-foreground">
+          <span className="font-semibold text-foreground">{t('badge')}</span>
+          <span aria-hidden="true"> · </span>
+          {t('readOnly')}
+        </p>
       </div>
+      {trip.visibility === 'public' ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(`${window.location.origin}/shared/${trip.id}`);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {t(copied ? 'copied' : 'copyShared')}
+        </Button>
+      ) : null}
+      <TripArchiveControl trip={trip} />
     </aside>
   );
 }

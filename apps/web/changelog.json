@@ -1912,5 +1912,16 @@
     "summaries": {
       "en": ["Your plan now shows in the account menu, one tap from your plan details in Settings."]
     }
+  },
+  {
+    "id": "tidy-archive-dialog-and-restore-notice",
+    "date": "2026-11-29",
+    "version": "1.55.1",
+    "summaries": {
+      "en": [
+        "Cleaned up an extra divider in the archive trip dialog.",
+        "Restore notices on archived trips now fit neatly inside the banner on narrow screens."
+      ]
+    }
   }
 ]

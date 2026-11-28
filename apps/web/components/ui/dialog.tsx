@@ -80,7 +80,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-[var(--layer-overlay)] grid max-h-[calc(100dvh-2rem-var(--safe-top)-var(--safe-bottom))] w-full max-w-[calc(100%-2rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 -translate-y-1/2 gap-6 overflow-y-auto rounded-[var(--radius-2xl)] border border-border-subtle bg-popover p-6 text-sm text-popover-foreground shadow-[var(--shadow-overlay)] duration-[var(--motion-standard)] outline-none sm:max-w-lg sm:p-8 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 z-[var(--layer-overlay)] grid max-h-[calc(100dvh-2rem-var(--safe-top)-var(--safe-bottom))] w-full max-w-[calc(100%-2rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 -translate-y-1/2 gap-6 overflow-y-auto rounded-[var(--radius-2xl)] border border-border-subtle bg-popover p-6 text-sm text-popover-foreground shadow-[var(--shadow-overlay)] duration-[var(--motion-standard)] outline-none has-[>[data-slot=dialog-header]+[data-slot=dialog-footer]]:gap-0 sm:max-w-lg sm:p-8 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95',
           className,
         )}
         {...props}
@@ -109,7 +109,7 @@ function DialogHeader({ className, children, ...props }: React.ComponentProps<'d
     <div
       data-slot="dialog-header"
       className={cn(
-        'sticky -top-6 z-10 -mx-6 -mt-6 flex flex-col gap-2 border-b border-border-subtle bg-popover p-6 sm:-top-8 sm:-mx-8 sm:-mt-8 sm:p-8',
+        'sticky -top-6 z-10 -mx-6 -mt-6 flex flex-col gap-2 border-b border-border-subtle bg-popover p-6 has-[+[data-slot=dialog-footer]]:border-b-0 sm:-top-8 sm:-mx-8 sm:-mt-8 sm:p-8',
         className,
       )}
       {...props}

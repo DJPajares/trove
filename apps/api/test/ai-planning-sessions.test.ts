@@ -458,16 +458,16 @@ describe('planning-session routes', () => {
 
 describe('planning-session reservations and recovery', () => {
   test.each([
-    { subscriptionStatus: 'active', tier: 'paid', credits: 50, days: 20, renewal: 'monthly' },
-    { subscriptionStatus: 'inactive', tier: 'free', credits: 10, days: 10, renewal: 'lifetime' },
+    { subscriptionStatus: 'active', tier: 'plus', credits: 10, days: 20, renewal: 'monthly' },
+    { subscriptionStatus: 'inactive', tier: 'free', credits: 3, days: 10, renewal: 'lifetime' },
   ])(
-    'availability resolves $subscriptionStatus Paid and preserves legacy fields',
+    'availability resolves $subscriptionStatus Plus and preserves legacy fields',
     async (expected) => {
       const store = createPlanningStore();
       await store.credits.models.userEntitlement.create({
         data: {
           ownerId: OWNER_ID,
-          planKey: 'paid',
+          planKey: 'plus',
           subscriptionStatus: expected.subscriptionStatus,
           monthlyAnchorAt: NOW,
         },
@@ -515,7 +515,7 @@ describe('planning-session reservations and recovery', () => {
       }),
     ).resolves.toMatchObject({
       code: null,
-      remainingDispatches: 10,
+      remainingDispatches: 3,
       retryAt: null,
       status: 'available',
       tier: 'free',
@@ -556,7 +556,7 @@ describe('planning-session reservations and recovery', () => {
       }),
     ).resolves.toMatchObject({
       code: null,
-      remainingDispatches: 10,
+      remainingDispatches: 3,
       retryAt: null,
       status: 'available',
     });
@@ -1066,12 +1066,12 @@ describe('dispatch quota and lifecycle completion', () => {
     { days: 3, accepted: true },
     { days: 14, accepted: false },
   ])(
-    'dispatch rechecks status after Paid preflight for a $days-day request',
+    'dispatch rechecks status after Plus preflight for a $days-day request',
     async ({ days, accepted }) => {
       const store = createPlanningStore();
       const options = { environment: AVAILABLE_ENVIRONMENT, now: () => NOW, prisma: store.prisma };
       await store.credits.models.userEntitlement.create({
-        data: { ownerId: OWNER_ID, planKey: 'paid', monthlyAnchorAt: NOW },
+        data: { ownerId: OWNER_ID, planKey: 'plus', monthlyAnchorAt: NOW },
       });
       const session = await createAiPlanningSession(
         OWNER_ID,
@@ -1080,7 +1080,7 @@ describe('dispatch quota and lifecycle completion', () => {
         options,
       );
       const paidPeriod = await store.credits.models.aiCreditPeriod.findFirst({
-        where: { ownerId: OWNER_ID, planKey: 'paid' },
+        where: { ownerId: OWNER_ID, planKey: 'plus' },
       });
       await store.credits.models.userEntitlement.update({
         where: { ownerId: OWNER_ID },
@@ -1153,9 +1153,27 @@ describe('dispatch quota and lifecycle completion', () => {
     expect(await getAiPlanningAvailability(OWNER_ID, options)).toMatchObject({
       usedCredits: 1,
       reservedCredits: 0,
-      availableCredits: 9,
+      availableCredits: 2,
     });
     expect(await store.credits.models.aiCreditEvent.count({ where: { kind: 'consume' } })).toBe(1);
+  });
+
+  test('a dispatch claim holds the run to the plan limits it was reserved under', async () => {
+    const store = createPlanningStore();
+    const options = { environment: AVAILABLE_ENVIRONMENT, now: () => NOW, prisma: store.prisma };
+    const session = await createAiPlanningSession(
+      OWNER_ID,
+      'Plan a 3-day trip to Tokyo',
+      '00000000-0000-4000-8000-000000000996',
+      options,
+    );
+    await expect(
+      claimAiPlanningDispatch(OWNER_ID, session.pendingRunId!, options),
+    ).resolves.toMatchObject({ maxItineraryDays: 10, maxRealPlaceItems: 12 });
+    expect(store.runs.get(session.pendingRunId!)).toMatchObject({
+      maxItineraryDays: 10,
+      maxRealPlaceItems: 12,
+    });
   });
 
   test('explicit oversized requests create no generation or credit action', async () => {
@@ -1194,7 +1212,7 @@ describe('dispatch quota and lifecycle completion', () => {
       expect(await getAiPlanningAvailability(OWNER_ID, options)).toMatchObject({
         usedCredits: dispatch ? 1 : 0,
         reservedCredits: 0,
-        availableCredits: dispatch ? 9 : 10,
+        availableCredits: dispatch ? 2 : 3,
       });
     },
   );
@@ -1219,7 +1237,7 @@ describe('dispatch quota and lifecycle completion', () => {
     );
     await completeAiPlanningRunFailure(OWNER_ID, session.pendingRunId!, 'timeout', null, options);
     expect(await getAiPlanningAvailability(OWNER_ID, options)).toMatchObject({
-      availableCredits: 10,
+      availableCredits: 3,
       usedCredits: 0,
       reservedCredits: 0,
     });
@@ -1260,6 +1278,10 @@ describe('dispatch quota and lifecycle completion', () => {
 
   test('serializes six concurrent claims so the sixth hits the minute burst guard', async () => {
     const store = createPlanningStore();
+    // Enough credits that only the burst guard can refuse a claim.
+    await store.credits.models.userEntitlement.create({
+      data: { ownerId: OWNER_ID, planKey: 'plus', monthlyAnchorAt: NOW },
+    });
     const claims = Array.from({ length: 6 }, (_, index) => {
       const sessionId = `00000000-0000-4000-8000-${String(70 + index).padStart(12, '0')}`;
       const runId = `00000000-0000-4000-8000-${String(80 + index).padStart(12, '0')}`;

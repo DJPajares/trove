@@ -467,7 +467,11 @@ function enforceBalancedPace(draft: AiPlannerDraft, proposal: AiPlannerModelProp
  * counted, because only they are grounded: an unscheduled item consuming a slot
  * would tighten the plan without saving a call.
  */
-function enforceRealPlaceLimit(draft: AiPlannerDraft, proposal: AiPlannerModelProposal) {
+function enforceRealPlaceLimit(
+  draft: AiPlannerDraft,
+  proposal: AiPlannerModelProposal,
+  maxRealPlaceItems: number,
+) {
   const items = draft.days.flatMap((day) => day.items);
   const realItems = items.filter((item) => item.placeRefId);
   const ordered = realItems.toSorted((left, right) => {
@@ -477,7 +481,7 @@ function enforceRealPlaceLimit(draft: AiPlannerDraft, proposal: AiPlannerModelPr
   // Hard items sort first, so one only reaches here when the traveller named
   // more real places than a run may look up. It keeps its slot in the plan as
   // a Custom Place, like any other over the cap.
-  for (const item of ordered.slice(AI_PLANNER_MAX_REAL_PLACE_ITEMS)) {
+  for (const item of ordered.slice(maxRealPlaceItems)) {
     const original = draft.places.find((place) => place.id === item.placeRefId);
     const customId = scopedId('place-cap', item.id);
     draft.places.push({
@@ -690,6 +694,7 @@ export function assembleAiPlanningDraft(
   generationDate: Date,
   log = new AiPlannerRepairLog(),
   maxItineraryDays = plannerContractMaxDays(),
+  maxRealPlaceItems = AI_PLANNER_MAX_REAL_PLACE_ITEMS,
 ): AiPlannerDraft {
   const defaults = resolveAiPlannerDefaults(
     proposal.normalizedRequest,
@@ -804,7 +809,7 @@ export function assembleAiPlanningDraft(
   protectWorkBlocks(draft, proposal);
   protectUnknownArrival(draft, proposal);
   enforceBalancedPace(draft, proposal);
-  enforceRealPlaceLimit(draft, proposal);
+  enforceRealPlaceLimit(draft, proposal, maxRealPlaceItems);
   // A candidate nothing references is not part of the plan, so it should neither
   // travel with the draft nor cost a lookup.
   const referenced = referencedDraftPlaceIds(draft, {
@@ -1637,6 +1642,7 @@ export async function runAiPlanningPipeline(
     const promptContext = buildAiPlannerContext({
       generationDate,
       maxItineraryDays: claim.maxItineraryDays,
+      maxRealPlaceItems: claim.maxRealPlaceItems,
       homeLocation,
       savedPlaces: plannerSavedPlaces(savedPlaces),
     });
@@ -1714,6 +1720,7 @@ export async function runAiPlanningPipeline(
         generationDate,
         repairs,
         claim.maxItineraryDays,
+        claim.maxRealPlaceItems,
       );
     } catch {
       throw new AiPlanningPipelineFailure('invalid_response', metadata);

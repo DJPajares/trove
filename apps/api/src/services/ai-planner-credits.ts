@@ -69,6 +69,7 @@ export function creditSnapshot(
     periodEnd: period.endAt?.toISOString() ?? null,
     nextRenewalAt: period.endAt?.toISOString() ?? null,
     maxItineraryDays: limits.maxItineraryDays,
+    maxRealPlaceItems: limits.maxRealPlaceItems,
   };
 }
 
@@ -193,6 +194,7 @@ export async function reserveAiCredit(
       idempotencyKey: run.idempotencyKey,
       periodId: resolved.period.id,
       maxItineraryDays: snapshot.maxItineraryDays,
+      maxRealPlaceItems: snapshot.maxRealPlaceItems,
       deadlineAt,
       reservedAt: now,
     },
@@ -212,7 +214,11 @@ export async function reserveAiCredit(
       createdAt: now,
     },
   });
-  return snapshot.maxItineraryDays;
+  // The run keeps the limits it was reserved under, whatever the plan becomes.
+  return {
+    maxItineraryDays: snapshot.maxItineraryDays,
+    maxRealPlaceItems: snapshot.maxRealPlaceItems,
+  };
 }
 
 export async function reconcileOverdueAiCredits(

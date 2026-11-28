@@ -2124,6 +2124,7 @@ test('six venues use one Places call each, with persisted identity and transient
       return {
         baseDraftRevision: 0,
         maxItineraryDays: 20,
+        maxRealPlaceItems: 24,
         deadlineAt: new Date(Date.now() + 60_000),
         model: 'test',
         prompt: 'Tokyo trip',

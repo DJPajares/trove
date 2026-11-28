@@ -305,6 +305,17 @@ export function arePlanScoreProvidersDisabled(
   return value === '1' || value === 'true';
 }
 
+/**
+ * Plan limits (PRD 42.3): the active-trip limit and the Plus-only features. While
+ * this is set every account gets Plus features and no trip limit, which is how
+ * production runs until travellers can buy Plus. AI cost limits apply either way.
+ */
+export function arePlanLimitsDisabled(
+  environment: Record<string, string | undefined> = process.env,
+) {
+  return isEnabled(environment.PLAN_LIMITS_DISABLED);
+}
+
 export function getPlacesEnvironment(
   environment: Record<string, string | undefined> = process.env,
 ): PlacesEnvironment | null {

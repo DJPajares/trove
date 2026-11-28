@@ -336,11 +336,11 @@ test('changing only centralized Paid configuration permits a thirty-day contract
     await import('../src/services/plan-entitlements.js');
   const { buildAiPlannerContext } = await import('../src/services/ai-planner-prompt.js');
   const descriptor = Object.getOwnPropertyDescriptor(
-    SUBSCRIPTION_PLANS.paid.aiPlanner,
+    SUBSCRIPTION_PLANS.plus.aiPlanner,
     'maxItineraryDays',
   )!;
   try {
-    Object.defineProperty(SUBSCRIPTION_PLANS.paid.aiPlanner, 'maxItineraryDays', { value: 30 });
+    Object.defineProperty(SUBSCRIPTION_PLANS.plus.aiPlanner, 'maxItineraryDays', { value: 30 });
     expect(plannerContractMaxDays()).toBe(30);
     expect(
       buildAiPlannerContext({ generationDate: new Date('2026-08-30'), homeLocation: null })
@@ -355,6 +355,6 @@ test('changing only centralized Paid configuration permits a thirty-day contract
       'too_many_days',
     );
   } finally {
-    Object.defineProperty(SUBSCRIPTION_PLANS.paid.aiPlanner, 'maxItineraryDays', descriptor);
+    Object.defineProperty(SUBSCRIPTION_PLANS.plus.aiPlanner, 'maxItineraryDays', descriptor);
   }
 });

@@ -1,4 +1,8 @@
-import type { CreditRenewalPolicy, PlanKey } from '@trove/types';
+import {
+  AI_PLANNER_MAX_REAL_PLACE_ITEMS,
+  type CreditRenewalPolicy,
+  type PlanKey,
+} from '@trove/types';
 
 export class EntitlementError extends Error {
   constructor(
@@ -16,14 +20,37 @@ export type PlanEntitlements = {
   readonly aiPlanner: {
     readonly credits: number;
     readonly maxItineraryDays: number;
+    /** Grounded places per generation; never above `AI_PLANNER_MAX_REAL_PLACE_ITEMS`. */
+    readonly maxRealPlaceItems: number;
     readonly renewal: CreditRenewalPolicy;
   };
+  /** Planning or Active trips that are not archived; `null` is unlimited. */
+  readonly trips: { readonly maxActive: number | null };
+  /** The Plus features of PRD 42.1: Insights, activity suggestions, the Journal, offline documents. */
+  readonly premium: boolean;
 };
 
-/** Product definitions, grouped by feature and independent of payment providers. */
+/**
+ * Product definitions (PRD 42.1), grouped by feature and independent of payment
+ * providers. Allowances are snapshotted when a credit period is granted, so a
+ * change here reaches new periods only.
+ */
 export const SUBSCRIPTION_PLANS = {
-  free: { aiPlanner: { credits: 10, maxItineraryDays: 10, renewal: 'lifetime' } },
-  paid: { aiPlanner: { credits: 50, maxItineraryDays: 20, renewal: 'monthly' } },
+  free: {
+    aiPlanner: { credits: 3, maxItineraryDays: 10, maxRealPlaceItems: 12, renewal: 'lifetime' },
+    trips: { maxActive: 2 },
+    premium: false,
+  },
+  plus: {
+    aiPlanner: {
+      credits: 10,
+      maxItineraryDays: 20,
+      maxRealPlaceItems: AI_PLANNER_MAX_REAL_PLACE_ITEMS,
+      renewal: 'monthly',
+    },
+    trips: { maxActive: null },
+    premium: true,
+  },
 } as const satisfies Readonly<Record<PlanKey, PlanEntitlements>>;
 
 export const subscriptionPlanKeys = Object.keys(SUBSCRIPTION_PLANS) as readonly PlanKey[];

@@ -88,6 +88,7 @@ export type AiPlannerPromptContext = {
 export function buildAiPlannerContext(input: {
   generationDate: Date;
   maxItineraryDays?: number;
+  maxRealPlaceItems?: number;
   homeLocation: string | null;
   /** Pinned by tests; a run that leaves it out gets a fresh tone every time. */
   nameTone?: AiPlannerNameTone;
@@ -103,7 +104,7 @@ export function buildAiPlannerContext(input: {
     generationDate: input.generationDate.toISOString().slice(0, 10),
     homeLocation: input.homeLocation,
     itemsPerDay: AI_PLANNER_ITEMS_PER_DAY,
-    maxRealPlaceItems: AI_PLANNER_MAX_REAL_PLACE_ITEMS,
+    maxRealPlaceItems: input.maxRealPlaceItems ?? AI_PLANNER_MAX_REAL_PLACE_ITEMS,
     maxItineraryDays: input.maxItineraryDays ?? plannerContractMaxDays(),
     maxTripDescription: AI_PLANNER_MAX_TRIP_DESCRIPTION,
     naming: { tone, toneBrief: AI_PLANNER_NAME_TONES[tone] },

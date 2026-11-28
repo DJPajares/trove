@@ -241,7 +241,12 @@ function verifiedGrounding(proposal: AiPlannerModelProposal) {
 
 function createHarness(
   output: unknown,
-  options: { maxDays?: number; prompt?: string; completeCoverage?: boolean } = {},
+  options: {
+    maxDays?: number;
+    maxRealPlaces?: number;
+    prompt?: string;
+    completeCoverage?: boolean;
+  } = {},
 ) {
   if (
     options.completeCoverage !== false &&
@@ -268,6 +273,7 @@ function createHarness(
       return {
         baseDraftRevision: 0,
         maxItineraryDays: options.maxDays ?? 20,
+        maxRealPlaceItems: options.maxRealPlaces ?? 24,
         deadlineAt: new Date(NOW.getTime() + 60_000),
         model: METADATA.model,
         prompt:
@@ -888,6 +894,90 @@ describe('AI planning pipeline', () => {
       .filter((item) => item.placeRefId && verifiedIds.has(item.placeRefId));
 
     expect(realPlaceItems).toHaveLength(24);
+  });
+
+  test("a run's claimed place limit reaches both the prompt and the lookups", async () => {
+    const proposal = missingDetailsProposal();
+    proposal.places = Array.from({ length: 16 }, (_, index) => ({
+      id: `candidate:place-${index}`,
+      name: `Place ${index}`,
+      note: null,
+      searchQuery: `Place ${index} Kyoto`,
+    }));
+    proposal.destinations[0]!.candidatePlaceId = proposal.places[0]!.id;
+    proposal.items = proposal.places.map((place, index) => ({
+      blockType: 'activity',
+      candidatePlaceId: place.id,
+      constraintIds: [],
+      dayIndex: index % 5,
+      destinationIntentId: null,
+      durationMinutes: 60,
+      durationProvenance: 'ai_estimated',
+      id: `item:place-${index}`,
+      isAnchor: false,
+      label: place.name,
+      notes: null,
+      origin: 'model',
+      priority: 'interested',
+      schedule: { dayPart: 'anytime', kind: 'day_part' },
+    }));
+    const harness = createHarness(proposal, { maxRealPlaces: 12, completeCoverage: false });
+    let looked: Set<string> | null = null;
+
+    await runAiPlanningPipeline(OWNER_ID, RUN_ID, {
+      clock: () => NOW,
+      gateway: harness.gateway,
+      groundCandidates: async (input, _context, targets) => {
+        looked = new Set(targets);
+        return customGrounding(input);
+      },
+      lifecycle: harness.lifecycle,
+      loadHomeLocation: async () => null,
+      providerContext: noProviders,
+    });
+
+    // The cost cap only holds if the claim's value, not the structural 24, is used.
+    expect(harness.prompts[0]).toContain('"maxRealPlaceItems":12');
+    // The four over the limit become Custom Places, which are never searched.
+    const searched = [...looked!].filter((id) => !id.startsWith('place-cap:'));
+    expect(searched).toHaveLength(12);
+    expect(harness.drafts[0]?.warnings.map((warning) => warning.code)).toContain(
+      'real_place_item_cap_reached',
+    );
+  });
+
+  test("caps place lookups at the run's own plan limit, not only the structural one", () => {
+    const proposal = missingDetailsProposal();
+    proposal.places = Array.from({ length: 16 }, (_, index) => ({
+      id: `candidate:place-${index}`,
+      name: `Place ${index}`,
+      note: null,
+      searchQuery: `Place ${index} Kyoto`,
+    }));
+    proposal.destinations[0]!.candidatePlaceId = proposal.places[0]!.id;
+    proposal.items = proposal.places.map((place, index) => ({
+      blockType: 'activity',
+      candidatePlaceId: place.id,
+      constraintIds: [],
+      dayIndex: index % 5,
+      destinationIntentId: null,
+      durationMinutes: 60,
+      durationProvenance: 'ai_estimated',
+      id: `item:place-${index}`,
+      isAnchor: false,
+      label: place.name,
+      notes: null,
+      origin: 'model',
+      priority: 'interested',
+      schedule: { dayPart: 'anytime', kind: 'day_part' },
+    }));
+
+    // Free grounds 12 places a run (PRD 42.1); the other four stay as Custom Places.
+    const draft = assembleAiPlanningDraft(proposal, NOW, undefined, undefined, 12);
+    const targets = groundableDraftPlaceIds(draft);
+
+    expect(proposal.places.filter((candidate) => targets.has(candidate.id))).toHaveLength(12);
+    expect(draft.warnings.map((warning) => warning.code)).toContain('real_place_item_cap_reached');
   });
 
   test('routes a leg by public transport first and by car only where no transit route exists', async () => {

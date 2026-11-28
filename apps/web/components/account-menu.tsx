@@ -31,6 +31,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useSignOut } from '@/lib/auth/use-sign-out';
+import * as Icons from '@/lib/icons';
+import { useAccountPlan } from '@/lib/plan/api';
 import { floatingActionTriggerClass } from '@/lib/shell/floating-actions';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -62,6 +64,8 @@ export function AccountMenu({
   triggerVariant = 'icon',
 }: Readonly<AccountMenuProps> = {}) {
   const t = useTranslations('account');
+  // The plan is read when the menu opens, not on every page the header is on.
+  const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const { profile } = usePreferences();
   const floating = triggerVariant === 'floating';
@@ -129,7 +133,7 @@ export function AccountMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
           render={
             <Button
@@ -175,6 +179,7 @@ export function AccountMenu({
                 </span>
               ) : null}
             </DropdownMenuLabel>
+            {user ? <PlanMenuItem enabled={menuOpen} onNavigate={onNavigate} /> : null}
           </DropdownMenuGroup>
 
           <DropdownMenuSeparator />
@@ -251,5 +256,32 @@ export function AccountMenu({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/**
+ * The traveller's plan, one tap from any screen (PRD 33). Opens Settings → Plan,
+ * which holds the detail. Shown once the plan is known; never a guess.
+ */
+function PlanMenuItem({
+  enabled,
+  onNavigate,
+}: Readonly<{ enabled: boolean; onNavigate?: () => void }>) {
+  const t = useTranslations('account.plan');
+  const { data: plan } = useAccountPlan(enabled);
+  if (!plan) return null;
+  const plus = plan.plan === 'plus';
+  return (
+    <DropdownMenuLinkItem
+      className={cn('mb-1', plus && 'bg-surface-tint')}
+      render={<Link href="/settings#plan" onClick={onNavigate} />}
+    >
+      <Icons.Plan
+        aria-hidden="true"
+        className={cn('size-4', plus ? 'text-brand' : 'text-muted-foreground')}
+      />
+      <span className="flex-1">{t(plan.plan)}</span>
+      <span className="text-xs text-muted-foreground">{t('see')}</span>
+    </DropdownMenuLinkItem>
   );
 }

@@ -37,6 +37,11 @@
     "unsaved": "This appearance is active, but couldn't be saved to your profile."
   },
   "account": {
+    "plan": {
+      "free": "Free plan",
+      "plus": "Plus plan",
+      "see": "See plan"
+    },
     "button": "Open account menu",
     "signedOut": "Not signed in",
     "profile": "Profile",
@@ -53,6 +58,8 @@
     "discardAndSignOut": "Discard and sign out"
   },
   "travellerProfile": {
+    "plusMark": "Plus",
+    "plusMarkLabel": "Plus plan. See your plan in Settings",
     "loading": "Loading your profile…",
     "loadError": "We couldn't load your profile",
     "loadErrorDescription": "Check your connection and try again.",

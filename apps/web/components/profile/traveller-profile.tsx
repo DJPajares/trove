@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CoverArtworkCredit } from '@/components/cover-artwork-credit';
 import { useCoverUnderHeader } from '@/hooks/use-cover-under-header';
 import { useEditorialImages } from '@/hooks/use-editorial-images';
+import * as Icons from '@/lib/icons';
 import { dayHeaderFallback } from '@/lib/media/day-header-fallback';
 import {
   editorialCoverImage,
@@ -32,6 +33,7 @@ import {
   type TravelTrip,
   type VisitedPlace,
 } from '@/lib/profile/travel-summary';
+import { useAccountPlan } from '@/lib/plan/api';
 import { COUNTRY_CENTRES } from '@/lib/profile/country-centres';
 import { projectToWorld, WORLD_VIEW, worldLandDots } from '@/lib/profile/world-dots';
 import { queryKeys } from '@/lib/query/keys';
@@ -299,6 +301,7 @@ export function ProfileCover({
   home,
   initials,
   name,
+  nameAside,
 }: Readonly<{
   actions?: ReactNode;
   avatarUrl: string | null;
@@ -309,6 +312,8 @@ export function ProfileCover({
   home: string | undefined;
   initials: string;
   name: string;
+  /** Beside the name on the traveller's own view only, never the public one. */
+  nameAside?: ReactNode;
 }>) {
   const t = useTranslations('travellerProfile');
 
@@ -376,12 +381,15 @@ export function ProfileCover({
             )}
           </span>
           <div className="min-w-0 flex-1 space-y-2">
-            <h1
-              className="font-journal text-[clamp(2.75rem,11vw,4.5rem)] leading-[0.95] font-normal tracking-[-0.01em] [overflow-wrap:anywhere]"
-              id="profile-heading"
-            >
-              {name}
-            </h1>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+              <h1
+                className="font-journal text-[clamp(2.75rem,11vw,4.5rem)] leading-[0.95] font-normal tracking-[-0.01em] [overflow-wrap:anywhere]"
+                id="profile-heading"
+              >
+                {name}
+              </h1>
+              {nameAside}
+            </div>
             {home || firstYear ? (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/85">
                 {home ? (
@@ -482,6 +490,7 @@ function ProfileSkeleton({ label }: Readonly<{ label: string }>) {
  */
 export function TravellerProfile() {
   const t = useTranslations('travellerProfile');
+  const { data: plan } = useAccountPlan();
   const locale = useLocale();
   const { profile } = usePreferences();
   const tripsQuery = useQuery({ queryFn: () => fetchTrips(), queryKey: queryKeys.trips() });
@@ -530,6 +539,8 @@ export function TravellerProfile() {
   }
 
   const name = profile?.displayName?.trim() || t('anonymous');
+  // A quiet mark on Plus; Free shows nothing, so a profile never reads as a
+  // downgrade (PRD 33). The public view never receives a plan.
   const initials = profileInitials(profile?.displayName) ?? '?';
   const home = profile?.homeCountryCode
     ? namedCountries([profile.homeCountryCode], locale)[0]?.name
@@ -571,6 +582,7 @@ export function TravellerProfile() {
         home={home}
         initials={initials}
         name={name}
+        nameAside={plan?.plan === 'plus' ? <PlusMark /> : null}
       />
 
       <HomeSheet>
@@ -745,5 +757,20 @@ export function ProfileTravels<T extends TravelTrip>({
         </section>
       ) : null}
     </>
+  );
+}
+
+/** The Plus mark beside the traveller's own name: opens Settings → Plan. */
+function PlusMark() {
+  const t = useTranslations('travellerProfile');
+  return (
+    <Link
+      aria-label={t('plusMarkLabel')}
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/14 px-3 text-[0.8125rem] font-semibold text-white ring-1 ring-white/35 ring-inset transition-colors duration-[var(--motion-standard)] outline-none hover:bg-white/22 focus-visible:ring-3 focus-visible:ring-white/70 motion-reduce:transition-none"
+      href="/settings#plan"
+    >
+      <Icons.Plan aria-hidden="true" className="size-3.5" />
+      {t('plusMark')}
+    </Link>
   );
 }

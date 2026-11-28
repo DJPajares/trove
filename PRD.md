@@ -2164,7 +2164,7 @@ Return stable reason codes, localization keys, affected item/day references, sev
 
 No suggestion silently adds, replaces, removes, or reorders anything. Replace preserves compatible item metadata; incompatible linked data requires review. Add identifies its target day/position or Unscheduled location and requires confirmation. Deterministic suggestions may prefill an editable field when requested or when adding a Place at a chosen Planner position, and only when supported by evidence; Save remains the mutation boundary.
 
-Activity suggestions, including **Fill a gap** and rainy-day alternatives, are a Plus feature (Section 42) because each one costs provider calls. They exclude already scheduled Places and accommodation used anywhere in the trip: the default Stay, stay ranges, day endpoints, and accommodation bookings, including ambiguous bookings. A separately selected attraction or restaurant at an accommodation remains eligible through its distinct Place identity; a hotel chosen only as a visit is not excluded by its category alone.
+Activity suggestions, including **Fill a gap** and rainy-day alternatives, are a Plus feature (Section 42). They exclude already scheduled Places and accommodation used anywhere in the trip: the default Stay, stay ranges, day endpoints, and accommodation bookings, including ambiguous bookings. A separately selected attraction or restaurant at an accommodation remains eligible through its distinct Place identity; a hotel chosen only as a visit is not excluded by its category alone.
 
 ## 29.5 Shared Evidence, Recalculation, and Boundaries
 

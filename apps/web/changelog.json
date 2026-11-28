@@ -1894,5 +1894,15 @@
         "Kit now lives in the quick-actions menu on tablets and desktops, matching phones."
       ]
     }
+  },
+  {
+    "id": "plan-in-settings",
+    "date": "2026-11-28",
+    "version": "1.54.0",
+    "summaries": {
+      "en": [
+        "Settings now shows your plan, how many AI Planner credits you have left, and how many trips are active."
+      ]
+    }
   }
 ]

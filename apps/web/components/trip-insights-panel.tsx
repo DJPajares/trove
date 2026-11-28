@@ -16,6 +16,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
 import { panelSurfaceClass, type PanelSurface } from '@/components/panel-surface';
+import { PlanLockedNote } from '@/components/plan-locked-note';
 import { SuggestedAction } from '@/components/plan-score-panel';
 import { usePreferences } from '@/components/preferences-provider';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -185,6 +186,7 @@ export function TripInsightsPanel({
   headingLevel = 3,
   initialItemLimit = INITIAL_ITEMS,
   insights,
+  locked = false,
   resolveAction,
   showDays,
   surface = 'card',
@@ -196,6 +198,8 @@ export function TripInsightsPanel({
   headingLevel?: 2 | 3;
   initialItemLimit?: number;
   insights: readonly Insight[];
+  /** On Free (PRD 42.1) the card says how much there is to know, not what. */
+  locked?: boolean;
   resolveAction?: (explanation: PlanScoreExplanation) => ScoreAction | null;
   /** Trip-wide views name the days an item applies to. */
   showDays: boolean;
@@ -203,9 +207,29 @@ export function TripInsightsPanel({
   totalDays: number;
 }>) {
   const t = useTranslations('insights');
+  const plan = useTranslations('plan.locked');
   const [open, setOpen] = useState(false);
   if (!insights.length) return null;
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const heading = (
+    <Heading className="flex items-center gap-2 text-sm font-medium">
+      <Lightbulb aria-hidden="true" className="size-4 text-muted-foreground" />
+      {t('title')}
+    </Heading>
+  );
+  if (locked) {
+    return (
+      <section
+        aria-label={t('title')}
+        className={cn('space-y-3', panelSurfaceClass(surface), className)}
+      >
+        {heading}
+        <PlanLockedNote>
+          {plan(showDays ? 'insights' : 'insightsDay', { count: insights.length })}
+        </PlanLockedNote>
+      </section>
+    );
+  }
   const item = (insight: Insight) => (
     <InsightItem
       extra={extraFor?.(insight)}
@@ -224,10 +248,7 @@ export function TripInsightsPanel({
       aria-label={t('title')}
       className={cn('space-y-4', panelSurfaceClass(surface), className)}
     >
-      <Heading className="flex items-center gap-2 text-sm font-medium">
-        <Lightbulb aria-hidden="true" className="size-4 text-muted-foreground" />
-        {t('title')}
-      </Heading>
+      {heading}
       <Collapsible onOpenChange={setOpen} open={open}>
         <ul className="space-y-4">{initial.map(item)}</ul>
         {more.length ? (

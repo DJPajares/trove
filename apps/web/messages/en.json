@@ -547,7 +547,8 @@
         "session_expired": "This planning session has expired",
         "timeout": "Planning took too long. Your saved draft is safe; try generating again.",
         "itinerary_day_limit_exceeded": "This trip exceeds your plan’s day limit. Request a shorter trip.",
-        "rate_limited": "You’ve started several plans quickly. Wait a minute and try again."
+        "rate_limited": "You’ve started several plans quickly. Wait a minute and try again.",
+        "trip_limit_reached": "You’re at Free’s limit of active trips. Archive one, then create this trip."
       },
       "review": {
         "eyebrow": "AI draft · not a trip yet",
@@ -3828,6 +3829,47 @@
     "sharedPlaces": "Trove reuses shared place details from providers, but never exposes your finds, notes, or trip content to anyone else.",
     "futureSharingNote": "Sharing and collaboration aren't available yet. If they arrive, you'll choose what to share."
   },
+  "plan": {
+    "title": "Plan",
+    "description": "What your plan includes, and how much of it you’ve used.",
+    "loading": "Loading your plan",
+    "unavailable": "Your plan can’t be shown right now. Check your connection and come back.",
+    "current": "You’re on {plan}.",
+    "names": {
+      "free": "Free",
+      "plus": "Plus"
+    },
+    "credits": {
+      "label": "AI Planner credits",
+      "value": "{available} of {allowance} left",
+      "lifetime": "Free credits don’t renew.",
+      "renews": "Renews on {date}. Unused credits don’t carry over."
+    },
+    "trips": {
+      "label": "Active trips",
+      "value": "{active} of {max}",
+      "unlimited": "{active, plural, =0 {None yet} one {# trip} other {# trips}}",
+      "note": "Trips you’re planning or on now. Past and archived trips don’t count."
+    },
+    "plus": {
+      "title": "Plus adds",
+      "credits": "10 AI Planner credits every month",
+      "days": "AI itineraries of up to 20 days",
+      "trips": "As many active trips as you like",
+      "features": "Insights, gap suggestions, the Journal and documents saved for offline use",
+      "soon": "Upgrading to Plus is coming soon."
+    },
+    "everything": "For now, every account includes the Plus features.",
+    "locked": {
+      "link": "About Plus",
+      "insights": "{count, plural, one {# thing} other {# things}} to know about this trip. Insights are part of Plus.",
+      "insightsDay": "{count, plural, one {# thing} other {# things}} to know about this day. Insights are part of Plus.",
+      "journal": "Your memories are kept here by day. The Journal, which turns them into a story to read back, is part of Plus.",
+      "documents": "Saving documents for offline use is part of Plus."
+    },
+    "tripLimit": "You’re at Free’s limit of active trips. Archive one to make room.",
+    "tripLimitAhead": "You already have {max} active trips, the most Free includes. Archive one before creating this trip, or the plan can’t become a trip."
+  },
   "accountSettings": {
     "title": "Account",
     "description": "The Trove account signed in on this device.",
@@ -4243,6 +4285,12 @@
         "photoAlt": "Your photo from this trip",
         "remove": "Remove cover"
       }
+    },
+    "dayList": {
+      "title": "Memories from {trip}",
+      "add": "Add a memory",
+      "morePhotos": "+{count}",
+      "photos": "{count, plural, =0 {Note} one {# photo} other {# photos}}"
     },
     "journal": {
       "exit": "Exit",

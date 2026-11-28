@@ -97,6 +97,7 @@ Don't recolour the parts, swap their colours, or set the full-colour symbol on o
 | Experiences | Itinerary (CalendarDays), TripMode (Compass), Preview (Eye), Memories (BookMarked), Highlight (Gem), Now (Clock3) |
 | Places | Places (MapPinned), Place (MapPin), CustomPlace (MapPinPen), DailyBase (BedDouble), MapView (Map), Directions (Navigation) |
 | Planning | PlanScore (Gauge), Ai (Sparkles), Reservations (Ticket), Expenses (WalletCards), Tasks (ListChecks), TaskTemplates (ClipboardList), Notes (StickyNote), TripInfo (Info), Currency (Coins), MustGo (Flag), Other (Shapes) |
+| Account | Plan (BadgePlus) |
 | Status | Error (CircleAlert), Warning (TriangleAlert), Success (CircleCheck), Offline (WifiOff), Sync (RefreshCw) |
 
 `tripSectionIcons` gives every trip destination its glyph, so the trip overview, Trip Mode's tools and the trip menu always agree.

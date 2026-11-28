@@ -137,6 +137,7 @@ export function TripForm({
 }: TripFormProps) {
   const queryClient = useQueryClient();
   const t = useTranslations('trips');
+  const plan = useTranslations('plan');
   const preferencesT = useTranslations('planningPreferences');
   const [form, setForm] = useState(() => createInitialForm(trip, initialCountries, initialPrefill));
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -303,6 +304,13 @@ export function TripForm({
     onSaved(result.trip);
   }
 
+  /** Free's active-trip limit (PRD 42.2): says what frees a place. */
+  function tripLimitMessage(saveError: unknown) {
+    return saveError instanceof TripApiError && saveError.code === 'trip_limit_reached'
+      ? plan('tripLimit')
+      : null;
+  }
+
   function showDateMoveError(saveError: unknown) {
     if (
       !(saveError instanceof TripApiError) ||
@@ -368,9 +376,10 @@ export function TripForm({
       if (uploadedPath) await removeTripCover(uploadedPath).catch(() => undefined);
       if (!showDateMoveError(saveError)) {
         setError(
-          saveError instanceof TripApiError && saveError.code === 'trip_cover_upload_failed'
-            ? t('coverError')
-            : t('saveError'),
+          tripLimitMessage(saveError) ??
+            (saveError instanceof TripApiError && saveError.code === 'trip_cover_upload_failed'
+              ? t('coverError')
+              : t('saveError')),
         );
       }
     } finally {
@@ -415,7 +424,7 @@ export function TripForm({
         await removeTripCover(pendingShrink.uploadedPath).catch(() => undefined);
       }
       setPendingShrink(null);
-      if (!showDateMoveError(saveError)) setError(t('saveError'));
+      if (!showDateMoveError(saveError)) setError(tripLimitMessage(saveError) ?? t('saveError'));
     } finally {
       savingRef.current = false;
       setStatus('idle');

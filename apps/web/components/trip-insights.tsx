@@ -15,6 +15,7 @@ import {
   type TripPlanScore,
 } from '@/lib/plan-score/api';
 import { currentAssessment, dayActionLink, type ScoreAction } from '@/lib/plan-score/presentation';
+import { isPlusLocked, useAccountPlan } from '@/lib/plan/api';
 import { queryKeys } from '@/lib/query/keys';
 
 /**
@@ -44,6 +45,10 @@ export function TripInsights({
   tripId: string;
 }>) {
   const context = useTripContext(enabled ? tripId : null);
+  const planQuery = useAccountPlan(enabled);
+  const locked = isPlusLocked(planQuery.data);
+  // Shown once the plan is known, so Free never sees the items flash first;
+  // offline the request pauses, and nothing is locked.
   // Reads the score the Plan Score panel fetches, never fetching it here. It
   // carries the same read rather than `skipToken`: whichever observer set the
   // query's options last is the one an evidence refresh runs, and a skipToken
@@ -71,10 +76,13 @@ export function TripInsights({
     });
   }, [context, dayId, hoursNotices, planScore]);
 
+  if (!planQuery.isFetched && planQuery.fetchStatus !== 'paused') return null;
+
   return (
     <TripInsightsPanel
       className={className}
       extraFor={(insight) => {
+        if (locked) return null;
         // Only a rain item for exactly one day can name which day's stops to look at.
         if (insight.kind !== 'rain') return null;
         const rainDayId =
@@ -85,6 +93,7 @@ export function TripInsights({
       headingLevel={headingLevel}
       initialItemLimit={initialItemLimit}
       insights={insights}
+      locked={locked}
       resolveAction={
         resolveAction ?? ((explanation) => dayActionLink(tripId, planScore ?? null, explanation))
       }

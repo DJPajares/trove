@@ -53,6 +53,8 @@ export function TripArchiveControl({
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limitReached, setLimitReached] = useState(false);
+  const plan = useTranslations('plan');
   const archived = Boolean(trip.archivedAt);
   async function commit() {
     if (pending) return;
@@ -64,14 +66,18 @@ export function TripArchiveControl({
       if (!archived) router.replace(`/trips?archivedTrip=${trip.id}`);
       else if (pathname === '/trips/archived') router.replace(`/trips?restoredTrip=${trip.id}`);
     } catch (caught) {
+      const limited = caught instanceof TripApiError && caught.code === 'trip_limit_reached';
+      setLimitReached(limited);
       setError(
-        t(
-          caught instanceof TripApiError && caught.code === 'archive_pending'
-            ? 'pendingError'
-            : caught instanceof TripApiError && caught.code === 'archive_offline'
-              ? 'offlineError'
-              : 'error',
-        ),
+        limited
+          ? plan('tripLimit')
+          : t(
+              caught instanceof TripApiError && caught.code === 'archive_pending'
+                ? 'pendingError'
+                : caught instanceof TripApiError && caught.code === 'archive_offline'
+                  ? 'offlineError'
+                  : 'error',
+            ),
       );
     } finally {
       setPending(false);
@@ -100,7 +106,8 @@ export function TripArchiveControl({
       {error && !confirming ? (
         <Alert role="alert" variant="destructive">
           <AlertDescription>
-            {error} <Link href="/settings#offline-storage">{t('syncLink')}</Link>
+            {error}{' '}
+            {limitReached ? null : <Link href="/settings#offline-storage">{t('syncLink')}</Link>}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -118,7 +125,10 @@ export function TripArchiveControl({
           {error ? (
             <Alert role="alert" variant="destructive">
               <AlertDescription>
-                {error} <Link href="/settings#offline-storage">{t('syncLink')}</Link>
+                {error}{' '}
+                {limitReached ? null : (
+                  <Link href="/settings#offline-storage">{t('syncLink')}</Link>
+                )}
               </AlertDescription>
             </Alert>
           ) : null}

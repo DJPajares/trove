@@ -17,6 +17,7 @@ import { JournalEmpty } from '@/components/memories/journal-empty';
 import { JournalEpilogue } from '@/components/memories/journal-epilogue';
 import { JournalRunningHead } from '@/components/memories/journal-running-head';
 import { JournalSkeleton } from '@/components/memories/journal-skeleton';
+import { MemoriesDayList } from '@/components/memories/memories-day-list';
 import { MomentViewer } from '@/components/memories/moment-viewer';
 import { useJournalData } from '@/components/memories/use-journal-data';
 import { useRunningHead } from '@/components/memories/use-running-head';
@@ -39,6 +40,7 @@ import { placeName } from '@/lib/memories/story';
 import { queryKeys } from '@/lib/query/keys';
 import { updateTripExperienceRating } from '@/lib/trips/api';
 import { cn } from '@/lib/utils';
+import { isPlusLocked, useAccountPlan } from '@/lib/plan/api';
 
 type EditorState =
   | { memory: null; mode: 'closed' }
@@ -89,6 +91,12 @@ export function MemoriesJournal({ tripId }: Readonly<{ tripId: string }>) {
     trip,
     tripContext,
   } = useJournalData(tripId);
+  // The Journal is Plus (PRD 42.1); on Free the same memories read as a list.
+  // Which view to show waits for the plan, so Free never sees the Journal
+  // flash first; offline the request pauses, and nothing is locked.
+  const planQuery = useAccountPlan();
+  const planSettled = planQuery.isFetched || planQuery.fetchStatus === 'paused';
+  const journalLocked = isPlusLocked(planQuery.data);
 
   const [lens, setLens] = useState<JournalLens>(null);
   const [viewer, setViewer] = useState<ViewerState>(null);
@@ -120,20 +128,24 @@ export function MemoriesJournal({ tripId }: Readonly<{ tripId: string }>) {
 
   // A search result opens the journal already at the Memory it matched.
   useEffect(() => {
-    if (!focusedMemoryId || !journal || deepLinkHandled.current) return;
+    if (!focusedMemoryId || !journal || !planSettled || deepLinkHandled.current) return;
     deepLinkHandled.current = true;
     bringIntoView(document.getElementById(`memory-${focusedMemoryId}`), 'center');
-  }, [focusedMemoryId, journal]);
+  }, [focusedMemoryId, journal, planSettled]);
 
   // The planner's "Memories" on a day opens the journal at that day: its
   // chapter, or the run of quiet days it falls in.
   useEffect(() => {
-    if (!focusedDate || !journal || dateLinkHandled.current) return;
-    const entry = journal.contents.find((candidate) => candidate.day.date === focusedDate);
-    if (!entry) return;
+    if (!focusedDate || !journal || !planSettled || dateLinkHandled.current) return;
+    // Free's day list names each day's section by its date.
+    const anchorId = journalLocked
+      ? `memories-day-${focusedDate}`
+      : journal.contents.find((candidate) => candidate.day.date === focusedDate)?.anchorId;
+    const target = anchorId ? document.getElementById(anchorId) : null;
+    if (!target) return;
     dateLinkHandled.current = true;
-    bringIntoView(document.getElementById(entry.anchorId));
-  }, [focusedDate, journal]);
+    bringIntoView(target);
+  }, [focusedDate, journal, journalLocked, planSettled]);
 
   // A jump into a day the lens was hiding waits for the lens to clear first;
   // focus after a deletion waits for the journal to be read again.
@@ -327,6 +339,75 @@ export function MemoriesJournal({ tripId }: Readonly<{ tripId: string }>) {
         }
       : null;
 
+  const ratingSheets = (
+    <>
+      <ExperienceRatingSheet
+        description={t('ratingTripDescription', { trip: trip.name })}
+        initialNote={trip.experienceNote}
+        initialRating={trip.experienceRating}
+        onOpenChange={(open) => !open && setRatingTarget(null)}
+        onSave={saveTripRating}
+        open={ratingTarget?.kind === 'trip'}
+        title={t('ratingTripTitle')}
+      />
+      {ratingDay ? (
+        <ExperienceRatingSheet
+          description={t('ratingDayDescription', { date: longDate(ratingDay.date, locale) })}
+          initialNote={ratingDay.note}
+          initialRating={ratingDay.rating}
+          onOpenChange={(open) => !open && setRatingTarget(null)}
+          onSave={(rating, note) => saveDayRating(ratingDay.date, rating, note)}
+          open
+          title={t('ratingDayTitle')}
+        />
+      ) : null}
+    </>
+  );
+
+  const editorSheet = (
+    <MemoryEditorSheet
+      itinerary={itinerary}
+      memory={editor.mode === 'edit' ? editor.memory : null}
+      onClose={() => setEditor({ memory: null, mode: 'closed' })}
+      onDeleted={() => {
+        setEditor({ memory: null, mode: 'closed' });
+        setFeedback(t('deleted'));
+        void refresh();
+      }}
+      onSaved={(result) => {
+        setFeedback(
+          t(result.queued ? 'savedOffline' : result.localDateChanged ? 'dayMoved' : 'saved'),
+        );
+        void refresh();
+      }}
+      open={editor.mode !== 'closed'}
+      tripId={tripId}
+    />
+  );
+
+  if (!planSettled) return <JournalSkeleton />;
+
+  if (journalLocked) {
+    return (
+      <>
+        <MemoriesDayList
+          days={story.days}
+          onAdd={openCreate}
+          onOpen={(memory) => setEditor({ memory, mode: 'edit' })}
+          onPhotoError={reportPhotoError}
+          onRateDay={(date) => setRatingTarget({ date, kind: 'day' })}
+          onRateTrip={() => setRatingTarget({ kind: 'trip' })}
+          trip={trip}
+        />
+        {editorSheet}
+        {ratingSheets}
+        <p aria-live="polite" className="sr-only" role="status">
+          {feedback}
+        </p>
+      </>
+    );
+  }
+
   let leanOffset = 0;
 
   return (
@@ -441,24 +522,7 @@ export function MemoriesJournal({ tripId }: Readonly<{ tripId: string }>) {
         tripId={tripId}
       />
 
-      <MemoryEditorSheet
-        itinerary={itinerary}
-        memory={editor.mode === 'edit' ? editor.memory : null}
-        onClose={() => setEditor({ memory: null, mode: 'closed' })}
-        onDeleted={() => {
-          setEditor({ memory: null, mode: 'closed' });
-          setFeedback(t('deleted'));
-          void refresh();
-        }}
-        onSaved={(result) => {
-          setFeedback(
-            t(result.queued ? 'savedOffline' : result.localDateChanged ? 'dayMoved' : 'saved'),
-          );
-          void refresh();
-        }}
-        open={editor.mode !== 'closed'}
-        tripId={tripId}
-      />
+      {editorSheet}
 
       <StoryCoverPicker
         memories={data.memories}
@@ -476,26 +540,7 @@ export function MemoriesJournal({ tripId }: Readonly<{ tripId: string }>) {
         tripId={tripId}
       />
 
-      <ExperienceRatingSheet
-        description={t('ratingTripDescription', { trip: trip.name })}
-        initialNote={trip.experienceNote}
-        initialRating={trip.experienceRating}
-        onOpenChange={(open) => !open && setRatingTarget(null)}
-        onSave={saveTripRating}
-        open={ratingTarget?.kind === 'trip'}
-        title={t('ratingTripTitle')}
-      />
-      {ratingDay ? (
-        <ExperienceRatingSheet
-          description={t('ratingDayDescription', { date: longDate(ratingDay.date, locale) })}
-          initialNote={ratingDay.note}
-          initialRating={ratingDay.rating}
-          onOpenChange={(open) => !open && setRatingTarget(null)}
-          onSave={(rating, note) => saveDayRating(ratingDay.date, rating, note)}
-          open
-          title={t('ratingDayTitle')}
-        />
-      ) : null}
+      {ratingSheets}
     </div>
   );
 }

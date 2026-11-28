@@ -8,6 +8,7 @@ import {
   reconcileOwnerAiCredits,
   resolveAiCreditPeriod,
 } from './ai-planner-credits.js';
+import { getPlanEntitlements } from './plan-entitlements.js';
 
 export class AdminOperationError extends Error {
   constructor(
@@ -105,7 +106,8 @@ export async function performAdminEntitlementOperation(
           data: {
             planKey: input.planKey,
             subscriptionStatus: 'active',
-            ...(input.planKey === 'paid' && !resolved.account.monthlyAnchorAt
+            ...(getPlanEntitlements(input.planKey).aiPlanner.renewal === 'monthly' &&
+            !resolved.account.monthlyAnchorAt
               ? { monthlyAnchorAt: now }
               : {}),
           },

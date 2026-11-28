@@ -310,6 +310,7 @@ test('the exact South Island prompt reconciles its entire seven-day schedule wit
         runId: 'fixture:run',
         baseDraftRevision: 0,
         maxItineraryDays: 20,
+        maxRealPlaceItems: 24,
         deadlineAt: new Date(NOW.getTime() + 60_000),
         // This historical captured output is seven days; the explicit two-week
         // request is now covered by duration tests and must no longer be shortened.

@@ -8,13 +8,27 @@ limits are advisory. No subscription or payment provider is involved yet.
 Product plans are defined in the readonly, type-checked `SUBSCRIPTION_PLANS`
 registry in `apps/api/src/services/plan-entitlements.ts`. They are grouped by
 feature and independent of subscription and AI providers. Changing them requires
-an API deployment; the former Free/Paid tier environment variables are ignored
+an API deployment; the former tier environment variables are ignored
 and should be removed from deployment settings.
 
 | Plan | AI Planner credits | Maximum itinerary days | Renewal  |
 | ---- | ------------------ | ---------------------- | -------- |
-| Free | 10                 | 10                     | Lifetime |
-| Paid | 50                 | 20                     | Monthly  |
+| Free | 3                  | 10                     | Lifetime |
+| Plus | 10                 | 20                     | Monthly  |
+
+Free also grounds at most 12 real places per AI generation and Plus 24; each
+run snapshots that limit with its day limit. Plans also carry an active-trip
+limit (Free 2, Plus unlimited) and the Plus-only features of PRD 42.1. The former
+`paid` plan key is now `plus`: migration `20261128120000_free_plus_plans`
+renames assignments and credit periods together, so monthly anchors and
+current-period balances carry over. Existing periods keep the allowance they
+were granted with; new periods get the new numbers.
+
+`GET /profile/me/plan` returns the signed-in account's effective plan, credits,
+active-trip count and limit, and whether Plus features and the trip limit apply.
+`PLAN_LIMITS_DISABLED=1` (API) lifts the trip limit and Plus-only features for
+everyone; AI credit, day and place limits apply either way. Production keeps it
+set until travellers can buy Plus.
 
 `resolveUserEntitlements` is the central server-side boundary for subscription
 assignment and applicable plan definitions. Plan definitions currently require no
@@ -22,7 +36,7 @@ database queries. `UserEntitlement` stores the assigned plan, `active`/`inactive
 subscription status and renewal anchor in Supabase PostgreSQL. Existing and new
 assignments default to active. Inactive assignments use Free entitlements and the
 account's existing Free lifetime balance, while retaining their assigned plan,
-Paid usage and monthly anchor. Unknown plans or statuses fail closed. The API
+Plus usage and monthly anchor. Unknown plans or statuses fail closed. The API
 reports the effective tier; its response fields are unchanged. Subscription
 status is internal; no status-management endpoint is introduced.
 
@@ -39,14 +53,14 @@ stay intact, and new boundary allocations use the new policy. Mutable assignment
 and balances are resolved under the existing owner transaction lock rather than
 cached across requests; frontend availability caching remains advisory.
 
-Paid activation establishes a stable UTC monthly anchor. January 31 renews on
-February 28/29, then March 31 at the same UTC time. A later Paid reassignment
+Plus activation establishes a stable UTC monthly anchor. January 31 renews on
+February 28/29, then March 31 at the same UTC time. A later Plus reassignment
 retains that anchor and any current-period balance. Missed months are skipped;
 unused credits do not roll over. Returning to Free retains its existing lifetime
 usage. Plan assignment activates the assigned plan without resetting its balance.
 Assigning the same active tier is an audited no-op, never a reset. Reactivation
-retains the existing monthly anchor and current-period Paid balance. Resets act
-on the effective tier, so an inactive Paid assignment resets only Free usage.
+retains the existing monthly anchor and current-period Plus balance. Resets act
+on the effective tier, so an inactive Plus assignment resets only Free usage.
 Audit records retain the assigned plan and subscription status before each
 operation alongside the existing effective entitlement snapshot.
 
@@ -104,7 +118,7 @@ Authorization: Bearer <operator-token>
 Idempotency-Key: <new-uuid>
 Content-Type: application/json
 
-{"planKey":"paid","reason":"Support case 123: test monthly entitlement"}
+{"planKey":"plus","reason":"Support case 123: test monthly entitlement"}
 ```
 
 Reset requires `ai_planner:reset`; assignment requires `entitlements:write`.
@@ -137,16 +151,16 @@ sending requests. Creating or reading this guide does not execute a reset.
 
 Choose what “reset” means:
 
-| Goal                                       | Operation                 | Result                                                      |
-| ------------------------------------------ | ------------------------- | ----------------------------------------------------------- |
-| Restore credits, keep the user's plan      | Reset endpoint            | Free receives 10 available credits; active Paid receives 50 |
-| Move a user to Free or Paid                | Assign endpoint           | Activates the chosen plan and keeps its existing balance    |
-| Move a user to Free with a fresh allowance | Assign `free`, then reset | Active Free with 10 available credits and a 10-day limit    |
+| Goal                                       | Operation                 | Result                                                     |
+| ------------------------------------------ | ------------------------- | ---------------------------------------------------------- |
+| Restore credits, keep the user's plan      | Reset endpoint            | Free receives 3 available credits; active Plus receives 10 |
+| Move a user to Free or Plus                | Assign endpoint           | Activates the chosen plan and keeps its existing balance   |
+| Move a user to Free with a fresh allowance | Assign `free`, then reset | Active Free with 3 available credits and a 10-day limit    |
 
-Resetting does not restart a Paid billing month, delete trips, erase usage
-history, or change subscription status. Inactive Paid users have effective Free
-entitlements, so resetting them restores Free credits only. To reactivate Paid,
-assign `paid` first; reset separately if a fresh Paid allowance is intended.
+Resetting does not restart a Plus billing month, delete trips, erase usage
+history, or change subscription status. Inactive Plus users have effective Free
+entitlements, so resetting them restores Free credits only. To reactivate Plus,
+assign `plus` first; reset separately if a fresh Plus allowance is intended.
 
 ### Set up Postman once
 
@@ -193,17 +207,17 @@ Choose **Body → raw → JSON**:
 
 Send once. A successful Free reset returns HTTP 200, an `auditId`,
 `changed: true`, and an `entitlements` object with `tier: "free"`,
-`allowance: 10`, `usedCredits: 0`, `reservedCredits: 0`,
-`availableCredits: 10`, and `maxItineraryDays: 10`. Free has no next renewal;
-Paid keeps its current renewal boundary. Keep the audit ID with the support
+`allowance: 3`, `usedCredits: 0`, `reservedCredits: 0`,
+`availableCredits: 3`, and `maxItineraryDays: 10`. Free has no next renewal;
+Plus keeps its current renewal boundary. Keep the audit ID with the support
 record. Refresh/reopen the planner once its availability query refetches.
 
 To change this user to Free first, create a separate **PUT** request to
 `{{baseUrl}}/admin/users/{{userId}}/plan`, using the same Authorization and
 Content-Type headers but a different saved UUID as `Idempotency-Key`. Send
 `{"planKey":"free","reason":"Sandbox walkthrough: restore Free plan"}`.
-Only after HTTP 200 should you send the reset. Use `"paid"` instead to activate
-Paid (50 credits, 20-day limit, monthly renewal). Assignment by itself does not
+Only after HTTP 200 should you send the reset. Use `"plus"` instead to activate
+Plus (10 credits, 20-day limit, monthly renewal). Assignment by itself does not
 replenish previously used credits. A same-active-plan assignment can correctly
 return `changed: false`.
 
@@ -314,5 +328,5 @@ opt-in PostgreSQL test verifies locks, last-credit races, constraints, durable
 idempotency, reset replay and RLS. Set `ENTITLEMENTS_TEST_DATABASE_URL` to
 an isolated localhost database whose name contains `entitlements`, with the
 repository migrations applied, then run the API tests. It refuses remote URLs.
-Browser verification should inspect Free/Paid meters, renewal text, exhaustion
+Browser verification should inspect Free/Plus meters, renewal text, exhaustion
 and over-limit errors; avoid billable generation solely to verify display copy.

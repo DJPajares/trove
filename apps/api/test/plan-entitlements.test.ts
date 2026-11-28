@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { creditModels } from './support/fake-ai-credits.js';
-import { asPlanKey, creditPeriod, getPlanEntitlements } from '../src/services/plan-entitlements.js';
+import { AI_PLANNER_MAX_REAL_PLACE_ITEMS } from '@trove/types';
+import {
+  asPlanKey,
+  creditPeriod,
+  getPlanEntitlements,
+  SUBSCRIPTION_PLANS,
+} from '../src/services/plan-entitlements.js';
 import {
   checkAiPlannerPromptDays,
   explicitAiTripDays,
@@ -42,17 +48,20 @@ async function reserve(
 }
 
 test('code-defined plans preserve product limits and reject unsupported plans', () => {
-  expect(getPlanEntitlements('free').aiPlanner).toEqual({
-    credits: 10,
-    maxItineraryDays: 10,
-    renewal: 'lifetime',
+  expect(getPlanEntitlements('free')).toEqual({
+    aiPlanner: { credits: 3, maxItineraryDays: 10, maxRealPlaceItems: 12, renewal: 'lifetime' },
+    trips: { maxActive: 2 },
+    premium: false,
   });
-  expect(getPlanEntitlements('paid').aiPlanner).toEqual({
-    credits: 50,
-    maxItineraryDays: 20,
-    renewal: 'monthly',
+  expect(getPlanEntitlements('plus')).toEqual({
+    aiPlanner: { credits: 10, maxItineraryDays: 20, maxRealPlaceItems: 24, renewal: 'monthly' },
+    trips: { maxActive: null },
+    premium: true,
   });
-  for (const key of ['unknown', 'toString', '__proto__'])
+  // No plan may ground more places than a stored draft can hold.
+  for (const plan of Object.values(SUBSCRIPTION_PLANS))
+    expect(plan.aiPlanner.maxRealPlaceItems).toBeLessThanOrEqual(AI_PLANNER_MAX_REAL_PLACE_ITEMS);
+  for (const key of ['unknown', 'paid', 'toString', '__proto__'])
     expect(() => asPlanKey(key)).toThrow('configuration_invalid');
 });
 
@@ -64,13 +73,13 @@ test('missing assignment defaults to active Free without a monthly anchor', asyn
   expect(resolved.entitlements).toEqual(getPlanEntitlements('free'));
 });
 
-test('active Paid initializes its stable monthly anchor once', async () => {
+test('active Plus initializes its stable monthly anchor once', async () => {
   const { tx, models } = store();
-  await models.userEntitlement.create({ data: { ownerId, planKey: 'paid' } });
+  await models.userEntitlement.create({ data: { ownerId, planKey: 'plus' } });
   const resolved = await resolveUserEntitlements(tx, ownerId, now);
-  expect(resolved).toMatchObject({ assignedPlan: 'paid', status: 'active', effectivePlan: 'paid' });
+  expect(resolved).toMatchObject({ assignedPlan: 'plus', status: 'active', effectivePlan: 'plus' });
   expect(resolved.account.monthlyAnchorAt).toEqual(now);
-  expect(resolved.entitlements).toEqual(getPlanEntitlements('paid'));
+  expect(resolved.entitlements).toEqual(getPlanEntitlements('plus'));
   expect(
     (await resolveUserEntitlements(tx, ownerId, new Date('2026-03-01'))).account.monthlyAnchorAt,
   ).toEqual(now);
@@ -79,7 +88,7 @@ test('active Paid initializes its stable monthly anchor once', async () => {
 test.each([
   { planKey: 'unknown', subscriptionStatus: 'active' },
   { planKey: 'unknown', subscriptionStatus: 'inactive' },
-  { planKey: 'paid', subscriptionStatus: 'unknown' },
+  { planKey: 'plus', subscriptionStatus: 'unknown' },
 ])('invalid stored assignment fails closed: %j', async (data) => {
   const { tx, models } = store();
   await models.userEntitlement.create({ data: { ownerId, ...data } });
@@ -105,13 +114,13 @@ test('zero snapshotted allowance is retained and creates no reservation', async 
 test('Free exhaustion persists for the lifetime of the account', async () => {
   const { tx, models } = store();
   const period = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: period.id }, data: { used: 10 } });
+  await models.aiCreditPeriod.update({ where: { id: period.id }, data: { used: 3 } });
   const run = { id: randomUUID(), ownerId, sessionId: randomUUID(), idempotencyKey: randomUUID() };
   await expect(reserve(tx, run)).rejects.toMatchObject({ code: 'quota_exceeded', retryAt: null });
   const later = await resolveAiCreditPeriod(tx, ownerId, new Date('2027-03-01T00:00:00Z'));
   expect(later.period.id).toBe(period.id);
   expect(creditSnapshot(later)).toMatchObject({
-    usedCredits: 10,
+    usedCredits: 3,
     availableCredits: 0,
     nextRenewalAt: null,
   });
@@ -162,14 +171,14 @@ test('reservation, refund and consumption are atomic state transitions and repea
   expect(creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, now))).toMatchObject({
     reservedCredits: 1,
     usedCredits: 0,
-    availableCredits: 9,
+    availableCredits: 2,
   });
   await settleAiCredit(tx, ownerId, run.id, false, 'provider_failure', now);
   await settleAiCredit(tx, ownerId, run.id, true, 'late_success', now);
   expect(creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, now))).toMatchObject({
     reservedCredits: 0,
     usedCredits: 0,
-    availableCredits: 10,
+    availableCredits: 3,
   });
   const next = { ...run, id: randomUUID(), idempotencyKey: randomUUID() };
   await reserve(tx, next);
@@ -178,7 +187,7 @@ test('reservation, refund and consumption are atomic state transitions and repea
   expect(creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, now))).toMatchObject({
     usedCredits: 1,
     reservedCredits: 0,
-    availableCredits: 9,
+    availableCredits: 2,
   });
 });
 test('timeout reconciliation refunds orphaned reservations even after telemetry is deleted', async () => {
@@ -191,29 +200,29 @@ test('timeout reconciliation refunds orphaned reservations even after telemetry 
     'released',
   );
   expect(await models.aiCreditEvent.count({ where: { kind: 'release' } })).toBe(1);
-  expect(creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, now)).availableCredits).toBe(10);
+  expect(creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, now)).availableCredits).toBe(3);
 });
-test('Paid renewal grants only the current monthly allowance and old settlement cannot change it', async () => {
+test('Plus renewal grants only the current monthly allowance and old settlement cannot change it', async () => {
   const { tx, models } = store();
-  await models.userEntitlement.create({ data: { ownerId, planKey: 'paid', monthlyAnchorAt: now } });
+  await models.userEntitlement.create({ data: { ownerId, planKey: 'plus', monthlyAnchorAt: now } });
   const run = { id: randomUUID(), ownerId, sessionId: randomUUID(), idempotencyKey: randomUUID() };
   await reserve(tx, run);
   const later = new Date('2026-08-31T12:34:56Z');
   const renewal = await resolveAiCreditPeriod(tx, ownerId, later);
   expect(creditSnapshot(renewal)).toMatchObject({
-    allowance: 50,
-    availableCredits: 50,
+    allowance: 10,
+    availableCredits: 10,
     usedCredits: 0,
   });
   await settleAiCredit(tx, ownerId, run.id, true, 'succeeded', later);
-  expect(creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, later)).availableCredits).toBe(50);
+  expect(creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, later)).availableCredits).toBe(10);
   expect(await models.aiCreditPeriod.count({ where: { ownerId } })).toBe(2);
 });
 test('admin resets preserve anniversary and history, replay once and reject reuse for different targets', async () => {
   const { tx, prisma, models } = store();
-  await models.userEntitlement.create({ data: { ownerId, planKey: 'paid', monthlyAnchorAt: now } });
+  await models.userEntitlement.create({ data: { ownerId, planKey: 'plus', monthlyAnchorAt: now } });
   const period = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: period.id }, data: { used: 12 } });
+  await models.aiCreditPeriod.update({ where: { id: period.id }, data: { used: 7 } });
   const input = {
     ownerId,
     operation: 'reset' as const,
@@ -224,11 +233,11 @@ test('admin resets preserve anniversary and history, replay once and reject reus
   };
   const result = await performAdminEntitlementOperation(input, { prisma, now });
   expect(result.entitlements).toMatchObject({
-    availableCredits: 50,
+    availableCredits: 10,
     usedCredits: 0,
     nextRenewalAt: '2026-02-28T12:34:56.000Z',
   });
-  expect((await models.aiCreditPeriod.findUnique({ where: { id: period.id } })).used).toBe(12);
+  expect((await models.aiCreditPeriod.findUnique({ where: { id: period.id } })).used).toBe(7);
   expect(await performAdminEntitlementOperation(input, { prisma, now })).toEqual(result);
   expect(await models.adminOperationAudit.count({ where: {} })).toBe(1);
   await expect(
@@ -238,11 +247,11 @@ test('admin resets preserve anniversary and history, replay once and reject reus
 test('plan assignment retains Free usage and a no-op assignment does not replenish credits', async () => {
   const { tx, prisma, models } = store();
   const free = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: free.id }, data: { used: 4 } });
+  await models.aiCreditPeriod.update({ where: { id: free.id }, data: { used: 2 } });
   const input = {
     ownerId,
     operation: 'assign_plan' as const,
-    planKey: 'paid' as const,
+    planKey: 'plus' as const,
     reason: 'Test plan',
     idempotencyKey: randomUUID(),
     requestId: 'test',
@@ -250,7 +259,7 @@ test('plan assignment retains Free usage and a no-op assignment does not repleni
   };
   expect(
     (await performAdminEntitlementOperation(input, { prisma, now })).entitlements.availableCredits,
-  ).toBe(50);
+  ).toBe(10);
   expect(
     (
       await performAdminEntitlementOperation(
@@ -266,26 +275,26 @@ test('plan assignment retains Free usage and a no-op assignment does not repleni
         { prisma, now },
       )
     ).entitlements.availableCredits,
-  ).toBe(6);
+  ).toBe(1);
 });
 
-test('inactive Paid uses the existing Free balance and reactivation retains Paid usage and anchor', async () => {
+test('inactive Plus uses the existing Free balance and reactivation retains Plus usage and anchor', async () => {
   const { tx, prisma, models } = store();
   const free = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: free.id }, data: { used: 4 } });
+  await models.aiCreditPeriod.update({ where: { id: free.id }, data: { used: 2 } });
   await models.userEntitlement.update({
     where: { ownerId },
-    data: { planKey: 'paid', monthlyAnchorAt: now },
+    data: { planKey: 'plus', monthlyAnchorAt: now },
   });
-  const paid = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: paid.id }, data: { used: 12 } });
+  const plus = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
+  await models.aiCreditPeriod.update({ where: { id: plus.id }, data: { used: 7 } });
   await models.userEntitlement.update({
     where: { ownerId },
     data: { subscriptionStatus: 'inactive' },
   });
   const fallback = await resolveAiCreditPeriod(tx, ownerId, now);
   expect(fallback).toMatchObject({
-    assignedPlan: 'paid',
+    assignedPlan: 'plus',
     status: 'inactive',
     effectivePlan: 'free',
   });
@@ -293,8 +302,8 @@ test('inactive Paid uses the existing Free balance and reactivation retains Paid
   expect(fallback.account.monthlyAnchorAt).toEqual(now);
   expect(creditSnapshot(fallback)).toMatchObject({
     tier: 'free',
-    usedCredits: 4,
-    availableCredits: 6,
+    usedCredits: 2,
+    availableCredits: 1,
     maxItineraryDays: 10,
     renewalPolicy: 'lifetime',
   });
@@ -304,7 +313,7 @@ test('inactive Paid uses the existing Free balance and reactivation retains Paid
   const input = {
     ownerId,
     operation: 'assign_plan' as const,
-    planKey: 'paid' as const,
+    planKey: 'plus' as const,
     reason: 'Reactivate subscription',
     idempotencyKey: randomUUID(),
     requestId: 'reactivate',
@@ -313,19 +322,19 @@ test('inactive Paid uses the existing Free balance and reactivation retains Paid
   const result = await performAdminEntitlementOperation(input, { prisma, now });
   expect(result.changed).toBe(true);
   expect(result.entitlements).toMatchObject({
-    tier: 'paid',
-    usedCredits: 12,
-    availableCredits: 38,
+    tier: 'plus',
+    usedCredits: 7,
+    availableCredits: 3,
     maxItineraryDays: 20,
     periodStart: now.toISOString(),
   });
   expect((await models.userEntitlement.findUnique({ where: { ownerId } })).subscriptionStatus).toBe(
     'active',
   );
-  expect((await resolveAiCreditPeriod(tx, ownerId, now)).period.id).toBe(paid.id);
+  expect((await resolveAiCreditPeriod(tx, ownerId, now)).period.id).toBe(plus.id);
   const audit = await models.adminOperationAudit.findUnique({ where: { id: result.auditId } });
   expect(audit.before).toMatchObject({
-    assignedPlan: 'paid',
+    assignedPlan: 'plus',
     subscriptionStatus: 'inactive',
     tier: 'free',
   });
@@ -333,16 +342,16 @@ test('inactive Paid uses the existing Free balance and reactivation retains Paid
   expect(Object.keys(result).sort()).toEqual(['auditId', 'changed', 'entitlements']);
 });
 
-test('resetting inactive Paid replenishes only the effective Free period', async () => {
+test('resetting inactive Plus replenishes only the effective Free period', async () => {
   const { tx, prisma, models } = store();
   const free = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: free.id }, data: { used: 4 } });
+  await models.aiCreditPeriod.update({ where: { id: free.id }, data: { used: 2 } });
   await models.userEntitlement.update({
     where: { ownerId },
-    data: { planKey: 'paid', monthlyAnchorAt: now },
+    data: { planKey: 'plus', monthlyAnchorAt: now },
   });
-  const paid = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: paid.id }, data: { used: 12 } });
+  const plus = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
+  await models.aiCreditPeriod.update({ where: { id: plus.id }, data: { used: 7 } });
   await models.userEntitlement.update({
     where: { ownerId },
     data: { subscriptionStatus: 'inactive' },
@@ -360,14 +369,14 @@ test('resetting inactive Paid replenishes only the effective Free period', async
   );
   expect(result.entitlements).toMatchObject({
     tier: 'free',
-    allowance: 10,
+    allowance: 3,
     usedCredits: 0,
-    availableCredits: 10,
+    availableCredits: 3,
   });
-  expect((await models.aiCreditPeriod.findUnique({ where: { id: paid.id } })).used).toBe(12);
-  expect((await models.aiCreditPeriod.findUnique({ where: { id: free.id } })).used).toBe(4);
+  expect((await models.aiCreditPeriod.findUnique({ where: { id: plus.id } })).used).toBe(7);
+  expect((await models.aiCreditPeriod.findUnique({ where: { id: free.id } })).used).toBe(2);
   expect(await models.userEntitlement.findUnique({ where: { ownerId } })).toMatchObject({
-    planKey: 'paid',
+    planKey: 'plus',
     subscriptionStatus: 'inactive',
     monthlyAnchorAt: now,
   });
@@ -376,7 +385,7 @@ test('resetting inactive Paid replenishes only the effective Free period', async
 test('assigning Free reactivates an inactive Free assignment without replenishing credits', async () => {
   const { tx, prisma, models } = store();
   const period = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
-  await models.aiCreditPeriod.update({ where: { id: period.id }, data: { used: 4 } });
+  await models.aiCreditPeriod.update({ where: { id: period.id }, data: { used: 2 } });
   await models.userEntitlement.update({
     where: { ownerId },
     data: { subscriptionStatus: 'inactive' },
@@ -393,7 +402,7 @@ test('assigning Free reactivates an inactive Free assignment without replenishin
     },
     { prisma, now },
   );
-  expect(result).toMatchObject({ changed: true, entitlements: { availableCredits: 6 } });
+  expect(result).toMatchObject({ changed: true, entitlements: { availableCredits: 1 } });
   expect((await models.userEntitlement.findUnique({ where: { ownerId } })).subscriptionStatus).toBe(
     'active',
   );
@@ -401,7 +410,7 @@ test('assigning Free reactivates an inactive Free assignment without replenishin
 
 test('existing monthly allocations retain their granted allowance until renewal', async () => {
   const { tx, models } = store();
-  await models.userEntitlement.create({ data: { ownerId, planKey: 'paid', monthlyAnchorAt: now } });
+  await models.userEntitlement.create({ data: { ownerId, planKey: 'plus', monthlyAnchorAt: now } });
   const period = (await resolveAiCreditPeriod(tx, ownerId, now)).period;
   await models.aiCreditPeriod.update({
     where: { id: period.id },
@@ -414,7 +423,7 @@ test('existing monthly allocations retain their granted allowance until renewal'
   });
   expect(
     creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, new Date('2026-02-28T12:34:56Z'))),
-  ).toMatchObject({ allowance: 50, usedCredits: 0, availableCredits: 50 });
+  ).toMatchObject({ allowance: 10, usedCredits: 0, availableCredits: 10 });
 });
 
 test('the supplied South Island wording identifies two weeks without an exact date range', () => {
@@ -432,7 +441,23 @@ test('the supplied South Island wording identifies two weeks without an exact da
   expect(() =>
     checkAiPlannerPromptDays(
       'Make this 2 weeks in New Zealand',
-      getPlanEntitlements('paid').aiPlanner.maxItineraryDays,
+      getPlanEntitlements('plus').aiPlanner.maxItineraryDays,
     ),
   ).not.toThrow();
+});
+
+test('a reservation snapshots the plan limits its run is held to', async () => {
+  const { tx, models } = store();
+  const run = { id: randomUUID(), ownerId, sessionId: randomUUID(), idempotencyKey: randomUUID() };
+  await expect(reserve(tx, run)).resolves.toEqual({ maxItineraryDays: 10, maxRealPlaceItems: 12 });
+  expect(await models.aiCreditAction.findUnique({ where: { runId: run.id } })).toMatchObject({
+    maxItineraryDays: 10,
+    maxRealPlaceItems: 12,
+  });
+  await models.userEntitlement.update({
+    where: { ownerId },
+    data: { planKey: 'plus', monthlyAnchorAt: now },
+  });
+  const next = { ...run, id: randomUUID(), idempotencyKey: randomUUID() };
+  await expect(reserve(tx, next)).resolves.toEqual({ maxItineraryDays: 20, maxRealPlaceItems: 24 });
 });

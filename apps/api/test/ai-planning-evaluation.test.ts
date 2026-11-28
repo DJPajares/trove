@@ -170,6 +170,7 @@ async function evaluate(options: {
         return {
           baseDraftRevision: 0,
           maxItineraryDays: 20,
+          maxRealPlaceItems: 24,
           deadlineAt: new Date(NOW.getTime() + 60_000),
           model: METADATA.model,
           prompt: options.prompt,

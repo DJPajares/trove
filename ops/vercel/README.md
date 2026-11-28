@@ -54,6 +54,9 @@ Set these in `trove-api` for Preview and Production:
   code-defined subscription credits.
 - `GOOGLE_PROVIDERS_DISABLED`, `PLAN_SCORE_DISABLED`, and
   `EDITORIAL_IMAGES_DISABLED` — independent provider/feature kill switches.
+- `PLAN_LIMITS_DISABLED` — set to `1` on Production and Preview until Plus can
+  be bought. It lifts the Free active-trip limit and Plus-only features; AI
+  credit limits apply either way (PRD 42).
 - `EDITORIAL_IMAGE_HOURLY_BUDGET` — optional editorial-provider request ceiling.
 - Rate-limit counters — a Redis database shared by every function instance, so
   limits count per signed-in user or client address rather than per instance.

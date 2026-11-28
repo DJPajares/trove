@@ -235,6 +235,10 @@ without affecting the country list.
   `.env.production` used by production database operations.
 - `PLAN_SCORE_DISABLED=1` is the server-side Plan Score kill switch. Keep
   the API and web values aligned when disabling that feature.
+- `PLAN_LIMITS_DISABLED=1` belongs in the API environment. It lifts the Free
+  active-trip limit and the Plus-only features for every account; AI credit,
+  day and place limits still apply. Production keeps it set until travellers
+  can buy Plus. Leave it unset in development to see Free's limits (PRD 42).
 - `SUPABASE_SECRET_KEY` belongs only in the API environment. It has broad
   Supabase Storage access and is used to remove queued private trip covers,
   Memory photos, and reservation documents after trip deletion. Never expose it

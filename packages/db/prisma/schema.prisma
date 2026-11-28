@@ -1334,6 +1334,7 @@ model AiGenerationRun {
   idempotencyKey    String                @map("idempotency_key") @db.Uuid
   baseDraftRevision Int                   @default(0) @map("base_draft_revision")
   maxItineraryDays  Int?                  @map("max_itinerary_days")
+  maxRealPlaceItems Int?                  @map("max_real_place_items")
   provider          String                @db.VarChar(120)
   model             String                @db.VarChar(120)
   inputTokens       Int?                  @map("input_tokens")
@@ -1689,19 +1690,20 @@ model AiCreditPeriod {
 
 /// Durable idempotency and settlement; intentionally independent of run telemetry retention.
 model AiCreditAction {
-  runId            String         @id @map("run_id") @db.Uuid
-  ownerId          String         @map("owner_id") @db.Uuid
-  sessionId        String         @map("session_id") @db.Uuid
-  idempotencyKey   String         @map("idempotency_key") @db.Uuid
-  periodId         String         @map("period_id") @db.Uuid
-  state            String         @default("reserved") @db.VarChar(20)
-  maxItineraryDays Int            @map("max_itinerary_days")
-  deadlineAt       DateTime       @map("deadline_at") @db.Timestamptz(3)
-  reservedAt       DateTime       @default(now()) @map("reserved_at") @db.Timestamptz(3)
-  settledAt        DateTime?      @map("settled_at") @db.Timestamptz(3)
-  settlementReason String?        @map("settlement_reason") @db.VarChar(120)
-  owner            Profile        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  period           AiCreditPeriod @relation(fields: [periodId, ownerId], references: [id, ownerId], onDelete: Cascade)
+  runId             String         @id @map("run_id") @db.Uuid
+  ownerId           String         @map("owner_id") @db.Uuid
+  sessionId         String         @map("session_id") @db.Uuid
+  idempotencyKey    String         @map("idempotency_key") @db.Uuid
+  periodId          String         @map("period_id") @db.Uuid
+  state             String         @default("reserved") @db.VarChar(20)
+  maxItineraryDays  Int            @map("max_itinerary_days")
+  maxRealPlaceItems Int            @default(24) @map("max_real_place_items")
+  deadlineAt        DateTime       @map("deadline_at") @db.Timestamptz(3)
+  reservedAt        DateTime       @default(now()) @map("reserved_at") @db.Timestamptz(3)
+  settledAt         DateTime?      @map("settled_at") @db.Timestamptz(3)
+  settlementReason  String?        @map("settlement_reason") @db.VarChar(120)
+  owner             Profile        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  period            AiCreditPeriod @relation(fields: [periodId, ownerId], references: [id, ownerId], onDelete: Cascade)
 
   @@unique([ownerId, idempotencyKey])
   @@index([ownerId, state, deadlineAt])

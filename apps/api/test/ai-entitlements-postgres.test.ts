@@ -9,8 +9,10 @@ import {
   creditSnapshot,
 } from '../src/services/ai-planner-credits.js';
 import { performAdminEntitlementOperation } from '../src/services/admin-entitlements.js';
+import { SUBSCRIPTION_PLANS } from '../src/services/plan-entitlements.js';
 
 // Opt-in isolated PostgreSQL test. Never use the application's configured production database.
+const FREE_CREDITS = SUBSCRIPTION_PLANS.free.aiPlanner.credits;
 const testUrl = process.env.ENTITLEMENTS_TEST_DATABASE_URL;
 test.skipIf(!testUrl)(
   'PostgreSQL serializes credit races, keeps durable idempotency and preserves audit/reset history',
@@ -36,7 +38,10 @@ test.skipIf(!testUrl)(
         await lockAiCreditOwner(tx, ownerId);
         const resolved = await resolveAiCreditPeriod(tx, ownerId, now);
         expect(resolved.account.subscriptionStatus).toBe('active');
-        await tx.aiCreditPeriod.update({ where: { id: resolved.period.id }, data: { used: 9 } });
+        await tx.aiCreditPeriod.update({
+          where: { id: resolved.period.id },
+          data: { used: FREE_CREDITS - 1 },
+        });
       });
       const results = await Promise.allSettled(
         runs.map((run, i) =>
@@ -99,7 +104,11 @@ test.skipIf(!testUrl)(
       const snapshot = await clients[0]!.$transaction(async (tx) =>
         creditSnapshot(await resolveAiCreditPeriod(tx, ownerId, now)),
       );
-      expect(snapshot).toMatchObject({ usedCredits: 10, reservedCredits: 0, availableCredits: 0 });
+      expect(snapshot).toMatchObject({
+        usedCredits: FREE_CREDITS,
+        reservedCredits: 0,
+        availableCredits: 0,
+      });
       // The action survives absent generation/session telemetry by design.
       expect(await clients[0]!.aiGenerationRun.count({ where: { ownerId } })).toBe(0);
       await expect(
@@ -117,7 +126,7 @@ test.skipIf(!testUrl)(
         clients.map((prisma) => performAdminEntitlementOperation(input, { prisma, now })),
       );
       expect(resets[0]).toEqual(resets[1]);
-      expect(resets[0]!.entitlements.availableCredits).toBe(10);
+      expect(resets[0]!.entitlements.availableCredits).toBe(FREE_CREDITS);
       expect(await clients[0]!.aiCreditPeriod.count({ where: { ownerId } })).toBe(2);
       expect(await clients[0]!.adminOperationAudit.count({ where: { ownerId } })).toBe(1);
       await expect(

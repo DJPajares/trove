@@ -892,6 +892,7 @@ export async function cancelAiPlanningSession(
 
 type ClaimDispatchResult = {
   maxItineraryDays: number;
+  maxRealPlaceItems: number;
   baseDraftRevision: number;
   deadlineAt: Date;
   model: string;
@@ -996,12 +997,12 @@ export async function claimAiPlanningDispatch(
     }
 
     const deadlineAt = new Date(now.getTime() + configuration.timeoutMs + 30_000);
-    let maxItineraryDays: number;
+    let limits: Awaited<ReturnType<typeof reserveAiCredit>>;
     try {
       await reconcileOwnerAiCredits(transaction, ownerId, now);
       const entitlement = await resolveAiCreditPeriod(transaction, ownerId, now);
       checkAiPlannerPromptDays(run.session.rawPrompt, entitlement.limits.maxItineraryDays);
-      maxItineraryDays = await reserveAiCredit(
+      limits = await reserveAiCredit(
         transaction,
         run,
         deadlineAt,
@@ -1020,7 +1021,8 @@ export async function claimAiPlanningDispatch(
       data: {
         deadlineAt,
         dispatchedAt: now,
-        maxItineraryDays,
+        maxItineraryDays: limits.maxItineraryDays,
+        maxRealPlaceItems: limits.maxRealPlaceItems,
         model: configuration.vertex.model,
         provider: configuration.provider,
       },
@@ -1041,7 +1043,8 @@ export async function claimAiPlanningDispatch(
       kind: 'claimed' as const,
       value: {
         baseDraftRevision: run.baseDraftRevision,
-        maxItineraryDays,
+        maxItineraryDays: limits.maxItineraryDays,
+        maxRealPlaceItems: limits.maxRealPlaceItems,
         deadlineAt,
         model: configuration.vertex.model,
         prompt: run.session.rawPrompt,

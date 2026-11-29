@@ -1933,5 +1933,13 @@
         "Trove Plus now carries its own twin-ribbon mark across your profile, account menu, and plan settings."
       ]
     }
+  },
+  {
+    "id": "account-menu-plan-label",
+    "date": "2026-11-29",
+    "version": "1.55.3",
+    "summaries": {
+      "en": ["Your plan now sits as a simple label beside your name in the account menu."]
+    }
   }
 ]

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePreferences } from '@/components/preferences-provider';
 import {
@@ -170,8 +171,11 @@ export function AccountMenu({
         <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuGroup>
             <DropdownMenuLabel className="px-2 py-2 tracking-normal normal-case">
-              <span className="block truncate text-sm font-semibold text-foreground">
-                {displayName}
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                  {displayName}
+                </span>
+                {user ? <PlanBadge enabled={menuOpen} /> : null}
               </span>
               {email ? (
                 <span className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">
@@ -179,7 +183,6 @@ export function AccountMenu({
                 </span>
               ) : null}
             </DropdownMenuLabel>
-            {user ? <PlanMenuItem enabled={menuOpen} onNavigate={onNavigate} /> : null}
           </DropdownMenuGroup>
 
           <DropdownMenuSeparator />
@@ -260,28 +263,17 @@ export function AccountMenu({
 }
 
 /**
- * The traveller's plan, one tap from any screen (PRD 33). Opens Settings → Plan,
- * which holds the detail. Shown once the plan is known; never a guess.
+ * The traveller's plan, named beside them on every screen (PRD 33). A label,
+ * not an action. Shown once the plan is known; never a guess.
  */
-function PlanMenuItem({
-  enabled,
-  onNavigate,
-}: Readonly<{ enabled: boolean; onNavigate?: () => void }>) {
+function PlanBadge({ enabled }: Readonly<{ enabled: boolean }>) {
   const t = useTranslations('account.plan');
   const { data: plan } = useAccountPlan(enabled);
   if (!plan) return null;
-  const plus = plan.plan === 'plus';
   return (
-    <DropdownMenuLinkItem
-      className={cn('mb-1', plus && 'bg-surface-tint')}
-      render={<Link href="/settings#plan" onClick={onNavigate} />}
-    >
-      <Icons.Plan
-        aria-hidden="true"
-        className={cn('size-4', plus ? 'text-brand' : 'text-muted-foreground')}
-      />
-      <span className="flex-1">{t(plan.plan)}</span>
-      <span className="text-xs text-muted-foreground">{t('see')}</span>
-    </DropdownMenuLinkItem>
+    <Badge size="sm" variant={plan.plan === 'plus' ? 'brand' : 'muted'}>
+      <Icons.Plan aria-hidden="true" />
+      {t(plan.plan)}
+    </Badge>
   );
 }

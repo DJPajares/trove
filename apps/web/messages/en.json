@@ -39,8 +39,7 @@
   "account": {
     "plan": {
       "free": "Free plan",
-      "plus": "Plus plan",
-      "see": "See plan"
+      "plus": "Plus plan"
     },
     "button": "Open account menu",
     "signedOut": "Not signed in",

@@ -173,20 +173,16 @@ Example:
   attachment and a markdown link leaves its issue sitting in `In Review` after
   the merge, to be closed by hand.
 
-## User-facing Changelog
+## Release notes
 
-- Before final validation and commit for every implementation task, decide whether the work adds a meaningful visible improvement or fix. Add/update that task's note in the same PR; do not defer this to a release chore. Hidden or disabled features get a note only when users can access them.
-- Keep all changelog history in the single JSON array at `apps/web/changelog.json`, adding one entry per task with a stable unique `id`, ISO `date`, `version` equal to the PR's web version (see Versioning), and `summaries` with required `en` plus optional translations. Each locale has 1–3 short sentences, each at most 180 characters. Describe traveller benefits in friendly product language; omit implementation details, issue numbers, and developer jargon.
-- Example: `{ "id": "clearer-trip-days", "date": "2026-10-11", "version": "1.3.0", "summaries": { "en": ["Find your way through each trip day with clearer headings."] } }`.
-- Preserve shipped entry IDs and history. Correct typos/translations without changing identity or the version a note shipped in; add a new entry for new behavior. The single file retains all history, and builds automatically attach the newest 100 entries and all IDs to the web app and its worker.
-- Internal refactors, dependency maintenance, tests, and documentation normally need no note. Every PR must include exactly one declaration line: `Changelog: added` or `Changelog: none — <reason>`. For added notes, put the entry link on a separate line; nothing may follow `Changelog: added` on its line. PR checks verify that declaration against new IDs and reject removal of historical IDs; reviewers assess relevance and tone.
-- Run `pnpm --filter @trove/web changelog:check` with focused validation; it validates the catalog only. After creating or editing a PR, also validate its live description with `node apps/web/scripts/check-changelog.mjs --pr`, setting `GITHUB_EVENT_PATH` to a temporary JSON file containing `pull_request.body` and `pull_request.base.sha` fetched from GitHub. Do not report the PR declaration as validated by the catalog-only check. Use the normal `pnpm build`/web build script so the app and worker share one release identity. Installing an update consumes its notes per device; reading or dismissing the toast does not. What's new groups unseen notes under their version.
+- Trove has no in-app changelog. Changes are tracked in GitHub Releases, which a workflow creates when a merged PR bumps an app version (see Versioning). Each release's notes are generated from the merged PRs' titles, grouped by label per `.github/release.yml`.
+- Write PR titles as short, plain release-note lines. Label PRs `enhancement` (new capability), `bug` (fix) or `dependencies`; leave internal work unlabelled.
+- `CHANGELOG.md` is the read-only archive of the notes the app showed before web 1.56.0. Do not add to it.
 
 ## Versioning
 
 - Web and API carry independent SemVer (`major.minor.patch`, no suffix) in `apps/web/package.json` and `apps/api/package.json`. Each is the deployed app's version: Settings shows both, and the API reports its own from `GET /health`.
 - Every PR that changes what an app deploys bumps that app in the same PR: anything under its `apps/<app>/` except tests and Markdown, `packages/types` (both apps), or `packages/db` (API). Patch for fixes and changes travellers can't see; minor for new user-visible capability; major only on the user's call.
-- A changelog entry lives in `apps/web`, so adding one always bumps web.
 - After rebasing onto a newer `main`, re-check the bump is still above `main`'s version. `node scripts/check-versions.mjs --base main` runs the PR check locally.
 
 ## Completion Response

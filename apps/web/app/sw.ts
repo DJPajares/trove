@@ -24,7 +24,7 @@ import { shouldShowPush } from '@/lib/notifications/push-payload';
 import { brandAssets } from '@/lib/brand/assets';
 import { isSensitiveAuthUrl } from '@/lib/auth/redirect';
 import { isOfflineTripPagePath } from '@/lib/offline/trip-pages';
-import { RELEASE_MESSAGE, type ReleaseManifest } from '@/lib/updates/release';
+import { RELEASE_MESSAGE, type Release } from '@/lib/updates/release';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -34,7 +34,7 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 // Replaced with this worker's own immutable manifest by the Serwist build.
-declare const __TROVE_RELEASE__: ReleaseManifest;
+declare const __TROVE_RELEASE__: Release;
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === RELEASE_MESSAGE) {

@@ -1,0 +1,52 @@
+name: Release
+
+# Publishes a GitHub Release for each new web or API version that reaches main.
+# Notes are generated from the PRs merged since that app's previous release
+# (categories in .github/release.yml).
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/web/package.json
+      - apps/api/package.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# No concurrency group: a queued run could be replaced and skip a version. Re-runs are
+# safe because each tag is published once.
+
+jobs:
+  release:
+    name: Publish releases
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Publish new versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for app in web api; do
+            version=$(node -p "require('./apps/$app/package.json').version")
+            tag="$app-v$version"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag already released"
+              continue
+            fi
+            previous=$(gh release list --limit 100 --json tagName --jq "[.[].tagName | select(startswith(\"$app-v\"))][0] // \"\"")
+            if [ -n "$previous" ]; then
+              gh release create "$tag" --target "$GITHUB_SHA" --title "${app^} $version" \
+                --generate-notes --notes-start-tag "$previous"
+            else
+              # The first release would otherwise list the whole repository history.
+              gh release create "$tag" --target "$GITHUB_SHA" --title "${app^} $version" \
+                --notes "First tracked ${app} release. Earlier web notes are in CHANGELOG.md."
+            fi
+          done

@@ -3817,13 +3817,9 @@
   "pwaUpdate": {
     "title": "Update available",
     "titleWithVersion": "Update available · {version}",
-    "versionHeading": "Version {version}",
     "reload": "Update",
     "reloading": "Updating…",
     "later": "Later",
-    "whatsNew": "What’s new",
-    "showMore": "Show {count} more",
-    "showLess": "Show less",
     "reloadError": "We couldn’t update just yet. Please try again."
   },
   "privacySecurity": {

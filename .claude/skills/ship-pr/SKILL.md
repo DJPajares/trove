@@ -1,6 +1,6 @@
 ---
 name: ship-pr
-description: Use before every commit, push or pull request in Trove. Enforces the branch rules, the changelog declaration and the version bump, then opens or updates the PR. Never merges.
+description: Use before every commit, push or pull request in Trove. Enforces the branch rules, the version bump and the release-note label, then opens or updates the PR. Never merges.
 ---
 
 # Ship a pull request
@@ -10,15 +10,13 @@ description: Use before every commit, push or pull request in Trove. Enforces th
    the branch is finished: pull `main`, cut a new branch, and move the work there.
 3. Version bump: every app whose deployed files changed gets a bump (CLAUDE.md "Versioning").
    Run `node scripts/check-versions.mjs --base main`.
-4. Changelog: add or update the entry in `apps/web/changelog.json` when users can see the change,
-   then run `pnpm --filter @trove/web changelog:check`.
-5. Commit with a Conventional Commit subject (`feat(web):`, `fix(api):`, `chore:`, `docs:` …).
+4. Commit with a Conventional Commit subject (`feat(web):`, `fix(api):`, `chore:`, `docs:` …).
    Re-run checks 1–2, then push.
-6. Open or update the PR from `.github/pull_request_template.md`:
+5. Open or update the PR from `.github/pull_request_template.md`:
+   - a title that reads as a release note line: it becomes one in GitHub Releases
    - Summary and simple steps to see the change
    - `Fixes WDL-<n>` for Linear-backed work
-   - exactly one `Changelog: added` or `Changelog: none — <reason>` line
    - Post-merge action
-7. Validate the live PR body: write `pull_request.body` and `pull_request.base.sha` from GitHub to a
-   temporary JSON file, then run `GITHUB_EVENT_PATH=<file> node apps/web/scripts/check-changelog.mjs --pr`.
-8. Confirm CI started. For Linear work, confirm Linear shows the PR linked. Never merge and never enable auto-merge.
+6. Label the PR for its release-note section (`.github/release.yml`): `enhancement` for new
+   capability, `bug` for fixes, `dependencies` for updates; leave unlabelled for internal work.
+7. Confirm CI started. For Linear work, confirm Linear shows the PR linked. Never merge and never enable auto-merge.

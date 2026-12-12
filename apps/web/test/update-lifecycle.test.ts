@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { INSTALLED_CHANGELOG_KEY, parseInstalledHistory } from '../lib/updates/history';
-import {
-  createReleaseManifest,
-  unseenSummaries,
-  type ReleaseManifest,
-} from '../lib/updates/release';
+import { createRelease, type Release } from '../lib/updates/release';
 
 const hooks = vi.hoisted(() => {
   process.env.NEXT_PUBLIC_TROVE_RELEASE = JSON.stringify({
@@ -13,7 +8,6 @@ const hooks = vi.hoisted(() => {
     appId: 'trove-web',
     buildId: 'page-build',
     version: '1.0.0',
-    entryIds: ['old', 'new'],
   });
   return {
     cursor: 0,
@@ -60,25 +54,15 @@ vi.mock('../lib/updates/worker', async (original) => ({
 
 import { useAppUpdate } from '../lib/updates/use-app-update';
 
-const note = (id: string) => ({
-  id,
-  date: '2026-10-11',
-  version: '1.0.0',
-  summaries: { en: [id] },
-});
-const old = createReleaseManifest([note('old')], 'old-build', '1.0.0');
-const page = createReleaseManifest([note('old'), note('new')], 'page-build', '1.0.0');
-const latest = createReleaseManifest(
-  [note('old'), note('new'), note('latest')],
-  'latest-build',
-  '1.0.0',
-);
+const old = createRelease('old-build', '0.9.0');
+const page = createRelease('page-build', '1.0.0');
+const latest = createRelease('latest-build', '1.1.0');
 
 class Worker extends EventTarget {
   scriptURL = 'https://trove.test/serwist/sw.js';
   postMessage = vi.fn();
   constructor(
-    public release: ReleaseManifest | null,
+    public release: Release | null,
     public state: ServiceWorkerState,
   ) {
     super();
@@ -103,7 +87,6 @@ const settle = async () => {
   for (let index = 0; index < 20; index++) await Promise.resolve();
   return render();
 };
-const installedIds = () => parseInstalledHistory(values.get(INSTALLED_CHANGELOG_KEY) ?? null);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -129,6 +112,7 @@ beforeEach(() => {
       localStorage: {
         getItem: (key: string) => values.get(key) ?? null,
         setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
       },
     }),
   );
@@ -140,26 +124,21 @@ afterEach(() => {
 });
 
 describe('app and worker release lifecycle', () => {
-  test('new HTML does not consume waiting notes, including polluted legacy history', async () => {
-    values.set(
-      'trove-web-installed-changelog-v1',
-      JSON.stringify({
-        schemaVersion: 1,
-        appId: 'trove-web',
-        entryIds: page.entryIds,
-      }),
-    );
+  test('a waiting worker offers an update that Later dismisses', async () => {
     render();
-    expect(installedIds()).toEqual([]);
     const update = await settle();
     expect(update.visible).toBe(true);
-    expect(installedIds()).toEqual(['old']);
-    expect(unseenSummaries(page, update.installedRelease, update.installedIds, 'en')).toEqual([
-      { version: '1.0.0', lines: [{ id: 'new:0', text: 'new' }] },
-    ]);
+    expect(update.waiting?.release?.version).toBe('1.0.0');
     update.dismiss();
-    expect(installedIds()).toEqual(['old']);
     expect(render().visible).toBe(false);
+  });
+
+  test('clears the device history the removed changelog left behind', () => {
+    values.set('trove-web-installed-changelog-v1', '{}');
+    values.set('trove-web-installed-changelog-v2', '{}');
+    values.set('trove.offline-pages-release', 'page-build');
+    render();
+    expect([...values.keys()]).toEqual(['trove.offline-pages-release']);
   });
 
   test('Update activates the exact worker and reloads once when it controls the page', async () => {
@@ -168,7 +147,6 @@ describe('app and worker release lifecycle', () => {
     const accepted = registration.waiting!;
     await update.reload();
     expect(accepted.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
-    expect(installedIds()).toEqual(['old']);
     registration.active = accepted;
     registration.waiting = null;
     accepted.state = 'activated';
@@ -177,7 +155,6 @@ describe('app and worker release lifecycle', () => {
     accepted.dispatchEvent(new Event('statechange'));
     update = await settle();
     expect(reload).toHaveBeenCalledOnce();
-    expect(installedIds()).toEqual(['new', 'old']);
     expect(update.visible).toBe(false);
     await vi.advanceTimersByTimeAsync(10000);
     expect(render().reloadError).toBe(false);
@@ -217,29 +194,27 @@ describe('app and worker release lifecycle', () => {
     registration.waiting = null;
     render();
     expect((await settle()).visible).toBe(false);
-    expect(installedIds()).toEqual(['old']);
   });
 
-  test('a worker still activating does not confirm an installation', async () => {
-    registration.active = new Worker(page, 'activating');
+  test('a newer worker refreshes an older page only once it has activated', async () => {
+    registration.active = new Worker(latest, 'activating');
     registration.waiting = null;
     render();
-    expect((await settle()).installedRelease).toBeNull();
-    expect(installedIds()).toEqual([]);
+    expect((await settle()).visible).toBe(false);
     registration.active.state = 'activated';
     registration.active.dispatchEvent(new Event('statechange'));
-    expect((await settle()).installedRelease?.buildId).toBe(page.buildId);
-    expect(installedIds()).toEqual(['new', 'old']);
+    const update = await settle();
+    expect(update.visible).toBe(true);
+    expect(update.waiting?.release?.buildId).toBe(latest.buildId);
   });
 
-  test('legacy metadata keeps a generic Update action without consuming unconfirmed notes', async () => {
+  test('legacy metadata keeps a generic Update action', async () => {
     registration.active!.release = null;
     registration.waiting!.release = null;
     render();
     const update = await settle();
     expect(update.visible).toBe(true);
     expect(update.waiting?.release).toBeNull();
-    expect(installedIds()).toEqual([]);
     await update.reload();
     expect(registration.waiting!.postMessage).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(10000);
@@ -249,11 +224,11 @@ describe('app and worker release lifecycle', () => {
   });
 
   test('a replacement arriving during metadata lookup never renders the superseded release', async () => {
-    let resolvePrevious!: (release: ReleaseManifest) => void;
+    let resolvePrevious!: (release: Release) => void;
     const previous = registration.waiting;
     hooks.metadata.mockImplementation((worker: Worker) =>
       worker === previous
-        ? new Promise<ReleaseManifest>((resolve) => {
+        ? new Promise<Release>((resolve) => {
             resolvePrevious = resolve;
           })
         : Promise.resolve(worker.release),
@@ -265,10 +240,9 @@ describe('app and worker release lifecycle', () => {
     const update = await settle();
     expect(update.waiting?.worker).toBe(registration.waiting);
     expect(update.waiting?.release?.buildId).toBe(latest.buildId);
-    expect(installedIds()).toEqual(['old']);
   });
 
-  test('blocked storage still uses activated metadata to show uninstalled notes', async () => {
+  test('blocked storage leaves the update usable', async () => {
     Object.defineProperty(window, 'localStorage', {
       get() {
         throw new Error('blocked');
@@ -276,20 +250,14 @@ describe('app and worker release lifecycle', () => {
     });
     render();
     const update = await settle();
-    expect(update.installedIds).toEqual(['old']);
-    expect(unseenSummaries(page, update.installedRelease, update.installedIds, 'en')).toEqual([
-      { version: '1.0.0', lines: [{ id: 'new:0', text: 'new' }] },
-    ]);
+    expect(update.visible).toBe(true);
     await update.reload();
     expect(registration.waiting!.postMessage).toHaveBeenCalledOnce();
   });
 
   test('an observed code-only update remains refreshable after another tab activates it', async () => {
     registration.active = new Worker(page, 'activated');
-    registration.waiting = new Worker(
-      createReleaseManifest(page.entries, 'internal-build', '1.0.0'),
-      'installed',
-    );
+    registration.waiting = new Worker(createRelease('internal-build', '1.0.0'), 'installed');
     render();
     await settle();
     registration.active = registration.waiting;

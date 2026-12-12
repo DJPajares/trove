@@ -27,16 +27,15 @@ Schema changes, shadow databases, and production migrations are covered in the
 
 ## Everyday commands
 
-| Command                                    | Purpose                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------- |
-| `pnpm dev`                                 | Start web and API development servers and build shared dependencies |
-| `pnpm build`                               | Build all workspaces, including the production web app and worker   |
-| `pnpm lint`                                | Check code quality                                                  |
-| `pnpm typecheck`                           | Check TypeScript types                                              |
-| `pnpm format:check`                        | Check repository formatting                                         |
-| `pnpm --filter @trove/web test`            | Run web unit tests                                                  |
-| `pnpm --filter @trove/api test`            | Run API unit tests                                                  |
-| `pnpm --filter @trove/web changelog:check` | Validate user-facing changelog entries                              |
+| Command                         | Purpose                                                             |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `pnpm dev`                      | Start web and API development servers and build shared dependencies |
+| `pnpm build`                    | Build all workspaces, including the production web app and worker   |
+| `pnpm lint`                     | Check code quality                                                  |
+| `pnpm typecheck`                | Check TypeScript types                                              |
+| `pnpm format:check`             | Check repository formatting                                         |
+| `pnpm --filter @trove/web test` | Run web unit tests                                                  |
+| `pnpm --filter @trove/api test` | Run API unit tests                                                  |
 
 The PR [quality workflow](../.github/workflows/quality.yml) defines the shared
 checks. Run focused tests for the behavior you change, following

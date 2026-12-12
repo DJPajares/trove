@@ -1,8 +1,8 @@
 import { createSerwistRoute } from '@serwist/turbopack';
 
-import { parseReleaseManifest } from '@/lib/updates/release';
+import { parseRelease } from '@/lib/updates/release';
 
-const release = parseReleaseManifest(JSON.parse(process.env.TROVE_WEB_RELEASE ?? 'null'));
+const release = parseRelease(JSON.parse(process.env.TROVE_WEB_RELEASE ?? 'null'));
 if (!release) throw new Error('Missing service worker release metadata');
 
 export const { dynamic, dynamicParams, generateStaticParams, GET, revalidate } = createSerwistRoute(

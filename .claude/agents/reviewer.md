@@ -20,7 +20,7 @@ CLAUDE.md. Report findings ranked by severity. Give each one a file:line and a c
   - hard-coded user-facing text (use next-intl)
   - raw controls instead of shadcn/Base UI
   - accessibility and reduced motion
-  - a missing changelog decision or version bump
+  - a missing version bump
   - missing unit tests for business rules (scoring, authorization, data integrity)
 
 Don't edit files. If nothing is wrong, say so in one line.

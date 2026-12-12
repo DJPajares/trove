@@ -3,29 +3,28 @@
 import { useSerwist } from '@serwist/turbopack/react';
 import { useEffect, useRef, useState } from 'react';
 
-import {
-  INSTALLED_CHANGELOG_KEY,
-  parseInstalledHistory,
-  rememberInstalledEntries,
-} from './history';
-import { type InstalledRelease, type ReleaseManifest } from './release';
+import { type Release } from './release';
 import { runningRelease as builtRelease } from './running-release';
+import { compareSemver } from './version';
 import { isTroveWorker, requestWorkerRelease, TROVE_WORKER_PATH } from './worker';
 
 // A module-local binding lets the callbacks below keep their null narrowing.
 const runningRelease = builtRelease;
 
+// Device state left by the removed in-app changelog. Delete this sweep once old installs have cycled.
+const LEGACY_STORAGE_KEYS = [
+  'trove-web-installed-changelog-v1',
+  'trove-web-installed-changelog-v2',
+];
+
 interface WaitingUpdate {
   worker: ServiceWorker;
-  release: ReleaseManifest | null;
-  generation: number;
+  release: Release | null;
 }
 
 export function useAppUpdate() {
   const { serwist } = useSerwist();
   const [waiting, setWaiting] = useState<WaitingUpdate | null>(null);
-  const [installedIds, setInstalledIds] = useState<string[]>([]);
-  const [installedRelease, setInstalledRelease] = useState<InstalledRelease | null>(null);
   const [dismissed, setDismissed] = useState<Set<ServiceWorker | string>>(new Set());
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState(false);
@@ -33,19 +32,13 @@ export function useAppUpdate() {
   const acceptedWorker = useRef<ServiceWorker | null>(null);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(false);
-  const installedHistory = useRef<string[]>([]);
 
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== INSTALLED_CHANGELOG_KEY && event.key !== null) return;
-      installedHistory.current = rememberInstalledEntries(
-        [],
-        [...installedHistory.current, ...parseInstalledHistory(event.newValue)],
-      );
-      setInstalledIds(installedHistory.current);
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    try {
+      for (const key of LEGACY_STORAGE_KEYS) window.localStorage.removeItem(key);
+    } catch {
+      // Storage may be disabled; there is nothing to clean up then.
+    }
   }, []);
 
   useEffect(() => {
@@ -53,14 +46,13 @@ export function useAppUpdate() {
     mounted.current = true;
     let alive = true;
     let request = 0;
-    let generation = 0;
     let target: ServiceWorker | null = null;
     let registration: ServiceWorkerRegistration | undefined;
     let installing: ServiceWorker | null = null;
     let activeWorker: ServiceWorker | null = null;
     // Worker identities are stable for an installation. Retry missing metadata
     // on later inspections, but avoid repeated message round trips once known.
-    const releases = new Map<ServiceWorker, ReleaseManifest>();
+    const releases = new Map<ServiceWorker, Release>();
     const readRelease = async (worker: ServiceWorker | null) => {
       if (!isTroveWorker(worker)) return null;
       const release = releases.get(worker) ?? (await requestWorkerRelease(worker));
@@ -97,15 +89,8 @@ export function useAppUpdate() {
         void inspect();
         return;
       }
+      // Only an activated worker establishes what this device has installed.
       const installed = active?.state === 'activated' ? activeRelease : null;
-      setInstalledRelease(installed);
-      if (installed) {
-        installedHistory.current = rememberInstalledEntries(
-          installed.entryIds,
-          installedHistory.current,
-        );
-        setInstalledIds(installedHistory.current);
-      }
       const stalePage =
         installed &&
         runningRelease &&
@@ -113,7 +98,9 @@ export function useAppUpdate() {
         // Distinct build IDs alone do not establish which is newer: a network
         // navigation can load new HTML while the previous worker is active.
         (active === target ||
-          installed.entryIds.some((id) => !runningRelease.entryIds.includes(id)));
+          (installed.version !== undefined &&
+            runningRelease.version !== undefined &&
+            compareSemver(installed.version, runningRelease.version) > 0));
       const worker = pending ?? (stalePage ? active : null);
       if (!isTroveWorker(worker)) {
         target?.removeEventListener('statechange', onTargetStateChange);
@@ -125,13 +112,11 @@ export function useAppUpdate() {
         target?.removeEventListener('statechange', onTargetStateChange);
         target = worker;
         target.addEventListener('statechange', onTargetStateChange);
-        generation += 1;
         setReloadError(false);
       }
       const update: WaitingUpdate = {
         worker,
         release: pending ? pendingRelease : activeRelease,
-        generation,
       };
       setWaiting((previous) =>
         previous?.worker === worker && previous.release === update.release ? previous : update,
@@ -222,8 +207,6 @@ export function useAppUpdate() {
 
   return {
     waiting,
-    installedIds,
-    installedRelease,
     reloading,
     reloadError,
     visible:

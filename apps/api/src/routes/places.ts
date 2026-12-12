@@ -42,10 +42,13 @@ export function registerPlacesRoutes(app: FastifyInstance) {
     controllers.search,
   );
   // Resolve identity on demand; opened rich details use the separate bounded
-  // evidence cache. Decorative surfaces never acquire provider data.
+  // evidence cache. Decorative surfaces never acquire provider data. A Place
+  // the caller has never resolved costs one Details request, so this carries
+  // the provider limit rather than the default: one person picks a place at a
+  // time, a script cycling through ids does not.
   app.post(
     '/places/resolve',
-    { preHandler: requireAuthenticatedUser },
+    { config: PROVIDER_SEARCH_RATE_LIMIT, preHandler: requireAuthenticatedUser },
     controllers.resolveProviderPlace,
   );
   app.post(

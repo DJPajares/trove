@@ -7,7 +7,7 @@ import { setAiGenerationTelemetrySink } from './services/ai-generation-telemetry
 import { setAiPlanningTelemetrySink } from './services/ai-planning-telemetry.js';
 import { PlanLimitError } from './services/plan-limits.js';
 import { setProviderUsageSink } from './services/provider-usage.js';
-import { rateLimitPluginOptions } from './services/rate-limiting.js';
+import { addressRateLimitHook, rateLimitPluginOptions } from './services/rate-limiting.js';
 import { registerAtlasRoutes } from './routes/atlas.js';
 import { registerAuthenticationRoutes } from './routes/auth.js';
 import { registerAiPlanningSessionRoutes } from './routes/ai-planning-sessions.js';
@@ -170,9 +170,12 @@ export function buildApp() {
   // A rate limiter only sees routes registered after it is loaded, so the routes
   // it protects are registered inside a scope that awaits it rather than beside
   // it. Every route gets the default limit; the provider-backed ones and the
-  // public share declare a tighter `rateLimit` config of their own.
+  // public share declare a tighter `rateLimit` config of their own. A coarser
+  // per-address limit runs first, before anyone is authenticated.
   void app.register(async (instance) => {
     await instance.register(rateLimit, rateLimitPluginOptions(app.log));
+    // Before authentication, so a flood of missing or forged tokens is bounded too.
+    instance.addHook('onRequest', addressRateLimitHook(instance));
 
     registerAtlasRoutes(instance);
     registerAuthenticationRoutes(instance);

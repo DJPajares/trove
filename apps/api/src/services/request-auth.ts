@@ -9,6 +9,19 @@ export function getBearerToken(authorization: string | undefined) {
   return match?.[1] ?? null;
 }
 
+/**
+ * Whether a storage path a client sent sits inside that user's own folder.
+ * The prefix alone is not enough: `<id>/../<other-id>/photo.jpg` starts with
+ * the caller's id but names someone else's object once a path is resolved.
+ */
+export function isOwnStoragePath(path: string, userId: string) {
+  return (
+    path.startsWith(`${userId}/`) &&
+    !path.includes('\\') &&
+    !path.split('/').some((segment) => segment === '..' || segment === '.')
+  );
+}
+
 export async function requireAuthenticatedUser(request: FastifyRequest, reply: FastifyReply) {
   const accessToken = getBearerToken(request.headers.authorization);
 

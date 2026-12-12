@@ -1,5 +1,5 @@
 import { normalizeIP, type RateLimitPluginOptions } from '@fastify/rate-limit';
-import type { FastifyBaseLogger, FastifyRequest } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Redis } from 'ioredis';
 
 type Environment = Record<string, string | undefined>;
@@ -37,6 +37,47 @@ export function clientAddress(request: FastifyRequest, env: Environment = proces
 export function rateLimitKey(request: FastifyRequest, env: Environment = process.env) {
   if (request.authUserId) return `user:${request.authUserId}`;
   return `ip:${normalizeIP(clientAddress(request, env))}`;
+}
+
+/**
+ * Every request from one client address, signed in or not, counted before
+ * anything else runs.
+ *
+ * The per-user limits only start counting once authentication has passed, so a
+ * request with no token or a forged one was turned away with a 401 and never
+ * counted: a script could repeat it forever, and each forged token still cost a
+ * verification. This gate catches that. It sits at twice the per-user default
+ * so a few travellers behind one hotel or office network never reach it.
+ */
+export const ADDRESS_RATE_LIMIT = {
+  max: DEFAULT_RATE_LIMIT.max * 2,
+  timeWindow: '1 minute',
+} as const;
+
+export function addressRateLimitKey(request: FastifyRequest, env: Environment = process.env) {
+  return `addr:${normalizeIP(clientAddress(request, env))}`;
+}
+
+/**
+ * An `onRequest` hook for a scope that has already registered the rate-limit
+ * plugin. It uses `createRateLimit` rather than `rateLimit` on purpose: the
+ * latter marks the request as limited, and the route's own per-user limit would
+ * then skip it.
+ */
+export function addressRateLimitHook(instance: FastifyInstance, env: Environment = process.env) {
+  const check = instance.createRateLimit({
+    ...ADDRESS_RATE_LIMIT,
+    keyGenerator: (request) => addressRateLimitKey(request, env),
+  });
+
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    const result = await check(request);
+    if (result.isAllowed || !result.isExceeded) return;
+    return reply
+      .code(429)
+      .header('retry-after', String(result.ttlInSeconds))
+      .send({ code: 'rate_limited' });
+  };
 }
 
 let sharedRedis: Redis | null = null;

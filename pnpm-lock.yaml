@@ -264,8 +264,8 @@ importers:
         specifier: ^3.11.0
         version: 3.11.0
       date-holidays:
-        specifier: ^3.39.2
-        version: 3.39.2
+        specifier: ^4.0.0
+        version: 4.0.0
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
@@ -2499,9 +2499,9 @@ packages:
       magicast:
         optional: true
 
-  caldate@2.1.0:
-    resolution: {integrity: sha512-RtO0e0m5Qk36Qqd038V1qn6f8esmbmK16fYlGj9wlack3CD1VGzFJ7B4HacVOprbPkyCR+P3JHnlTYGoMpJUVQ==}
-    engines: {node: '>=12.0.0'}
+  caldate@3.0.0:
+    resolution: {integrity: sha512-qzVFStlZEohBEJ0NEgX79iRAk2vm25ZsbHM/KJLD35sXmEEG/O4HahJTD8/EJdwBcomT3bfsJ7RLLAPJsUiYNQ==}
+    engines: {node: '>=26.0.0'}
 
   caniuse-lite@1.0.30001828:
     resolution: {integrity: sha512-7MWeT+3DlrpuDybTWHl4Zb1Z80Z1fLLnOXuBjDXebzDVcqnEWUlV8JcbASg8B8BhcW8QT2UiR1KAtzYFIZHZYA==}
@@ -2657,8 +2657,8 @@ packages:
     resolution: {integrity: sha512-A/+Bo0lQY8ZaOjIgqxF+qii3b5911HyBGzfYkjQpa3EWsH+kj8gks675D73vzTp4XIuEQqtTg4h+7pJh0sHbuw==}
     engines: {node: '>=12.0.0'}
 
-  date-chinese@2.2.1:
-    resolution: {integrity: sha512-IH54w6mw9XprDP/usBHa3fvDkiN5WZrX+Ssomhrpdh8s8VEfOuhl7vEyqVTUY/j8vxnRpkVdGuBMO0vxs2zdmQ==}
+  date-chinese@2.2.2:
+    resolution: {integrity: sha512-weMcNWm+v01WBAh3J9CZiqe79890+Yf2m0EYAmvThl0scxsZwhLB2dlD6+Ql2L6BY4wBfAxPpa+FtJYbYD5jeg==}
     engines: {node: '>=22.0.0'}
 
   date-easter@1.1.0:
@@ -2668,13 +2668,13 @@ packages:
   date-fns@4.4.0:
     resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
 
-  date-holidays-parser@3.7.0:
-    resolution: {integrity: sha512-41qmuFwuiOE7qwIQCbmF+/WyHc7+eeBWje/3yMiT8pGdSXs+RpXAfY1i6ZD+/6x4ZJPiorwd8V2B4jbjQL09iw==}
-    engines: {node: '>=12.0.0'}
+  date-holidays-parser@4.0.0:
+    resolution: {integrity: sha512-OOSC/84ztzgtKVi0rj+YLIeQlN5gs8DxBMAtF5lxVS0HWQHFuyD6Vkqregv81Gfy/wcxFWuW39cKVHq7fT7bew==}
+    engines: {node: '>=22.0.0'}
 
-  date-holidays@3.39.2:
-    resolution: {integrity: sha512-QKy9L/auAmGHrBJwriExTy7Ym61ev+2U7zUj2hEIc6mITClxTc996c3Nnnaxdh/jqWIea6a9rqClgwfL6ItqCw==}
-    engines: {node: '>=12.0.0'}
+  date-holidays@4.0.0:
+    resolution: {integrity: sha512-blrr/C49UVqpqDbCWU9pxWzs4FkMRRkS+l5QA+FDK2JEdjGzdd0hnd/HX4czedjTzOmoe91pAxFAkVC27j7YzQ==}
+    engines: {node: '>=26.0.0'}
     hasBin: true
 
   debounce-fn@4.0.0:
@@ -3706,10 +3706,6 @@ packages:
   powershell-utils@0.2.1:
     resolution: {integrity: sha512-C+y9x90UElAddDZmV4qOx9W53B61PO7cIqWz2dQsWlwswuq4mr8NEwytdGKboYbQlGZ3awrkTeNvcZiZNHnQ8A==}
     engines: {node: '>=20'}
-
-  prepin@1.0.3:
-    resolution: {integrity: sha512-0XL2hreherEEvUy0fiaGEfN/ioXFV+JpImqIzQjxk6iBg4jQ2ARKqvC4+BmRD8w/pnpD+lbxvh0Ub+z7yBEjvA==}
-    hasBin: true
 
   prettier@3.10.1:
     resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
@@ -6065,7 +6061,7 @@ snapshots:
     optionalDependencies:
       magicast: 0.5.5
 
-  caldate@2.1.0:
+  caldate@3.0.0:
     dependencies:
       moment-timezone: 0.6.6
 
@@ -6199,7 +6195,7 @@ snapshots:
 
   date-bengali-revised@2.1.0: {}
 
-  date-chinese@2.2.1:
+  date-chinese@2.2.2:
     dependencies:
       astronomia: 4.3.0
 
@@ -6207,24 +6203,24 @@ snapshots:
 
   date-fns@4.4.0: {}
 
-  date-holidays-parser@3.7.0:
+  date-holidays-parser@4.0.0:
     dependencies:
       '@hnw/date-tibetan': 1.0.2
       astronomia: 4.3.0
-      caldate: 2.1.0
+      caldate: 3.0.0
       date-bengali-revised: 2.1.0
-      date-chinese: 2.2.1
+      date-chinese: 2.2.2
       date-easter: 1.1.0
       deepmerge: 4.3.1
       jalaali-js: 2.0.1
       moment-timezone: 0.6.6
 
-  date-holidays@3.39.2:
+  date-holidays@4.0.0:
     dependencies:
-      date-holidays-parser: 3.7.0
+      caldate: 3.0.0
+      date-holidays-parser: 4.0.0
       js-yaml: 5.5.0
       lodash: 4.18.1
-      prepin: 1.0.3
 
   debounce-fn@4.0.0:
     dependencies:
@@ -7207,8 +7203,6 @@ snapshots:
   postgres@3.4.7: {}
 
   powershell-utils@0.2.1: {}
-
-  prepin@1.0.3: {}
 
   prettier@3.10.1: {}
 

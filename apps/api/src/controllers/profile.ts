@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { timeZoneForCountry } from '@trove/types';
 import { z } from 'zod';
 
-import { getBearerToken } from '../services/request-auth.js';
+import { getBearerToken, isOwnStoragePath } from '../services/request-auth.js';
 import {
   getProfile,
   InvalidCoverPhotoError,
@@ -81,7 +81,7 @@ export async function updateProfileController(request: FastifyRequest, reply: Fa
   if (
     parsed.data.avatarPath !== undefined &&
     parsed.data.avatarPath !== null &&
-    !parsed.data.avatarPath.startsWith(`${context.userId}/`)
+    !isOwnStoragePath(parsed.data.avatarPath, context.userId)
   ) {
     return reply.code(400).send({ code: 'invalid_avatar_path' });
   }

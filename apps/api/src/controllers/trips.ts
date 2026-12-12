@@ -6,7 +6,7 @@ import { placeCategorySchema, tripPlanningPreferencesSchema } from '@trove/types
 import { TRIP_CREATE_PLACE_LIMIT } from '../services/trip-create-places.js';
 import { getTripOverview } from '../services/trip-overview.js';
 import { isValidIanaTimeZone } from '../services/trip-rules.js';
-import { getBearerToken } from '../services/request-auth.js';
+import { getBearerToken, isOwnStoragePath } from '../services/request-auth.js';
 import { PublicTripNotFoundError } from '../services/public-itinerary.js';
 import { copySharedTrip } from '../services/trip-copies.js';
 import {
@@ -259,7 +259,7 @@ export async function createTripController(request: FastifyRequest, reply: Fasti
   if (!context) return;
   const parsed = tripCreateSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ code: 'invalid_trip' });
-  if (parsed.data.coverPhotoPath && !parsed.data.coverPhotoPath.startsWith(`${context.userId}/`)) {
+  if (parsed.data.coverPhotoPath && !isOwnStoragePath(parsed.data.coverPhotoPath, context.userId)) {
     return reply.code(400).send({ code: 'invalid_cover_photo_path' });
   }
 
@@ -277,7 +277,7 @@ export async function updateTripController(request: FastifyRequest, reply: Fasti
   if (!context || !tripId) return;
   const parsed = tripUpdateSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ code: 'invalid_trip' });
-  if (parsed.data.coverPhotoPath && !parsed.data.coverPhotoPath.startsWith(`${context.userId}/`)) {
+  if (parsed.data.coverPhotoPath && !isOwnStoragePath(parsed.data.coverPhotoPath, context.userId)) {
     return reply.code(400).send({ code: 'invalid_cover_photo_path' });
   }
 

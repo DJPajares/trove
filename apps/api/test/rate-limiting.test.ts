@@ -5,6 +5,8 @@ import { afterEach, expect, test } from 'vitest';
 import { PROVIDER_SEARCH_RATE_LIMIT } from '../src/routes/rate-limits.js';
 import { registerCurrencyRoutes } from '../src/routes/currency.js';
 import {
+  ADDRESS_RATE_LIMIT,
+  addressRateLimitHook,
   DEFAULT_RATE_LIMIT,
   rateLimitPluginOptions,
   rateLimitRedisUrl,
@@ -23,12 +25,16 @@ async function fakeAuth(request: FastifyRequest, reply: FastifyReply) {
   request.authUserId = user;
 }
 
-async function buildLimitedApp(env: Record<string, string | undefined>) {
+async function buildLimitedApp(
+  env: Record<string, string | undefined>,
+  options: { addressGate?: boolean } = {},
+) {
   const app = Fastify();
   apps.push(app);
   app.decorateRequest('authUserId', undefined);
   await app.register(async (instance) => {
     await instance.register(rateLimit, rateLimitPluginOptions(app.log, env));
+    if (options.addressGate) instance.addHook('onRequest', addressRateLimitHook(instance, env));
     instance.get(
       '/costly',
       { config: { rateLimit: { max: 2, timeWindow: '1 minute' } }, preHandler: fakeAuth },
@@ -88,6 +94,27 @@ test('a rejected sign-in is refused before it is counted', async () => {
 
   expect(await statuses(app, '/costly', {}, 3)).toStrictEqual([401, 401, 401]);
   expect(await statuses(app, '/costly', { 'x-test-user': 'ana' }, 2)).toStrictEqual([200, 200]);
+});
+
+test('a flood of rejected sign-ins from one address is stopped before authentication', async () => {
+  const app = await buildLimitedApp({}, { addressGate: true });
+
+  const flood = await statuses(app, '/costly', {}, ADDRESS_RATE_LIMIT.max + 1);
+  expect(flood.slice(0, ADDRESS_RATE_LIMIT.max).every((status) => status === 401)).toBe(true);
+  const refused = await app.inject({ url: '/costly' });
+  expect(refused.statusCode).toBe(429);
+  expect(refused.json()).toStrictEqual({ code: 'rate_limited' });
+  expect(refused.headers['retry-after']).toBeDefined();
+});
+
+test('the address gate leaves the per-user limit in charge of signed-in callers', async () => {
+  const app = await buildLimitedApp({}, { addressGate: true });
+
+  const response = await app.inject({ headers: { 'x-test-user': 'ana' }, url: '/costly' });
+  expect(response.statusCode).toBe(200);
+  // The route's own limit still ran and reported itself.
+  expect(response.headers['x-ratelimit-limit']).toBe('2');
+  expect(await statuses(app, '/costly', { 'x-test-user': 'ana' }, 2)).toStrictEqual([200, 429]);
 });
 
 test('on Vercel anonymous callers are counted by the client address Vercel reports', async () => {

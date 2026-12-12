@@ -3,9 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { readChangelogAtRef, readChangelogCatalog } from '../apps/web/lib/updates/catalog.ts';
-import { DEPENDABOT_LOGIN } from '../apps/web/lib/updates/pr-declaration.ts';
-import { APP_PACKAGES, checkVersions } from '../apps/web/lib/updates/version-check.ts';
+import {
+  APP_PACKAGES,
+  checkVersions,
+  DEPENDABOT_LOGIN,
+} from '../apps/web/lib/updates/version-check.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -39,10 +41,6 @@ try {
   checkVersions({
     changedFiles: git('diff', '--name-only', `${base}...HEAD`).split('\n').filter(Boolean),
     versions,
-    baseEntries: readChangelogAtRef(root, base),
-    headEntries: readChangelogCatalog(
-      fileURLToPath(new URL('../apps/web/changelog.json', import.meta.url)),
-    ),
   });
 } catch (error) {
   // Dependabot cannot bump app versions, so its PRs stay red until the reviewer pushes the bump.

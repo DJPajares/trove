@@ -1,0 +1,16 @@
+# Sections for GitHub's generated release notes. Each merged PR's title becomes one line,
+# placed by its label. See CLAUDE.md "Release notes".
+changelog:
+  categories:
+    - title: New
+      labels:
+        - enhancement
+    - title: Fixes
+      labels:
+        - bug
+    - title: Dependencies
+      labels:
+        - dependencies
+    - title: Other changes
+      labels:
+        - '*'

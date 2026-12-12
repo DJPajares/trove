@@ -15,7 +15,7 @@ Follow CLAUDE.md "Linear Workflow"; this is its checklist, not a replacement.
 6. Implement only the issue's scope.
 7. Run focused validation for the touched apps (`pnpm --filter <app> lint|typecheck|test`), then `pnpm build`.
 8. Run the `reviewer` agent and fix what it finds. For screens or behavior a user can see, run `qa-tester`.
-9. Decide the changelog entry and the version bump (CLAUDE.md "User-facing Changelog" and "Versioning").
+9. Decide the version bump and release-note label (CLAUDE.md "Versioning" and "Release notes").
 10. Hand off to `ship-pr`.
 11. Move the issue to `In Review`. Find the next unblocked suggested task and move it to `Todo`.
 12. Reply in CLAUDE.md's Current/Next format, with a **Post-merge action** section when one is needed. Stop.

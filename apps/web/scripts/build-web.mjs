@@ -3,16 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-import { readChangelogCatalog } from '../lib/updates/catalog.ts';
-import { createReleaseManifest } from '../lib/updates/release.ts';
+import { createRelease } from '../lib/updates/release.ts';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(import.meta.url);
-const release = createReleaseManifest(
-  readChangelogCatalog(fileURLToPath(new URL('../changelog.json', import.meta.url))),
-  randomUUID(),
-  require('../package.json').version,
-);
+const release = createRelease(randomUUID(), require('../package.json').version);
 const build = spawn(
   process.execPath,
   [require.resolve('next/dist/bin/next'), 'build', ...process.argv.slice(2)],

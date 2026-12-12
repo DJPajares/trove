@@ -1,13 +1,12 @@
 {
   "name": "@trove/web",
-  "version": "1.55.3",
+  "version": "1.56.0",
   "private": true,
   "type": "module",
   "scripts": {
     "brand:check": "node scripts/generate-brand-assets.mjs --check",
     "brand:generate": "node scripts/generate-brand-assets.mjs",
     "build": "pnpm brand:check && node scripts/build-web.mjs",
-    "changelog:check": "node scripts/check-changelog.mjs",
     "dev": "next dev --port 3000",
     "dev:reset": "rm -rf .next/dev/cache/turbopack",
     "lint": "../../node_modules/.bin/oxlint --deny-warnings app components i18n lib scripts test",

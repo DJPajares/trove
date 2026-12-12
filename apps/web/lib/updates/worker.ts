@@ -1,11 +1,11 @@
-import { parseReleaseManifest, RELEASE_MESSAGE, type ReleaseManifest } from './release';
+import { parseRelease, RELEASE_MESSAGE, type Release } from './release';
 
 export const TROVE_WORKER_PATH = '/serwist/sw.js';
 
 export function requestWorkerRelease(
   worker: ServiceWorker,
   timeoutMs = 3000,
-): Promise<ReleaseManifest | null> {
+): Promise<Release | null> {
   return new Promise((resolve) => {
     let channel: MessageChannel;
     try {
@@ -14,14 +14,14 @@ export function requestWorkerRelease(
       resolve(null);
       return;
     }
-    const finish = (release: ReleaseManifest | null) => {
+    const finish = (release: Release | null) => {
       clearTimeout(timer);
       channel.port1.close();
       channel.port2.close();
       resolve(release);
     };
     const timer = setTimeout(() => finish(null), timeoutMs);
-    channel.port1.onmessage = (event) => finish(parseReleaseManifest(event.data));
+    channel.port1.onmessage = (event) => finish(parseRelease(event.data));
     channel.port1.onmessageerror = () => finish(null);
     try {
       worker.postMessage({ type: RELEASE_MESSAGE }, [channel.port2]);

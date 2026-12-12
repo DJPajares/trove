@@ -1,6 +1,5 @@
-# Weekly dependency updates. Dependabot PRs get an implied changelog declaration
-# (apps/web/lib/updates/pr-declaration.ts), but the version check stays strict:
-# before merging an npm update, push a patch bump for each app whose files it touched.
+# Weekly dependency updates. The version check stays strict: before merging an
+# npm update, push a patch bump for each app whose files it touched.
 version: 2
 updates:
   - package-ecosystem: npm
